@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>顾问提成结算 · UI 设计稿</title>
+<style>
+  :root{
+    --canvas:#F3F0E8;
+    --paper:#FFFFFF;
+    --ink:#18231E;
+    --ink-2:#33403A;
+    --muted:#707871;
+    --muted-2:#7E8680;
+    --line:#E8E2D5;
+    --line-strong:#D8D0C0;
+    --rail:#14231E;
+    --green:#1D4638;
+    --green-deep:#17392E;
+    --green-soft:#E7F0EA;
+    --brass:#B0833F;
+    --brass-deep:#8E662C;
+    --brass-soft:#F3E8D2;
+    --sand:#F8F5EE;
+    --sand-deep:#F1EADB;
+    --sans:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Segoe UI",sans-serif;
+    --num:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
+    --serif:Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--canvas);
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  button,input,select{font-family:inherit;}
+  button{cursor:pointer;}
+  svg{display:block;}
+  .viewport{width:100%;background:var(--canvas);}
+  .stage{
+    width:1440px;
+    min-height:1040px;
+    display:flex;
+    position:relative;
+    background:
+      radial-gradient(1050px 520px at 86% -12%, rgba(214,184,124,.20), transparent 62%),
+      radial-gradient(900px 480px at -6% 106%, rgba(46,107,90,.09), transparent 58%),
+      var(--canvas);
+    transform-origin:top left;
+    overflow:hidden;
+  }
+
+  /* ============ Rail ============ */
+  .rail{
+    width:72px;flex:0 0 72px;
+    background:linear-gradient(180deg,#172720 0%,#101D18 100%);
+    display:flex;flex-direction:column;align-items:center;
+    padding:20px 0 18px;position:relative;z-index:30;
+  }
+  .rail::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(130px 220px at 50% 0%, rgba(222,184,116,.22), transparent 72%);
+  }
+  .logo{
+    width:40px;height:40px;border-radius:13px;margin-bottom:26px;position:relative;
+    background:linear-gradient(150deg,#F4DBA6 0%,#D9AD61 52%,#B5863F 100%);
+    box-shadow:0 8px 16px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.6);
+    display:grid;place-items:center;color:#17261F;
+  }
+  .nav{display:flex;flex-direction:column;gap:8px;position:relative;}
+  .nav-item{
+    width:44px;height:44px;border-radius:14px;border:0;background:transparent;
+    display:grid;place-items:center;color:#7D9087;position:relative;
+    transition:background .18s ease,color .18s ease,transform .18s ease;
+  }
+  .nav-item:hover{color:#DDE7E1;background:rgba(255,255,255,.055);}
+  .nav-item.active{
+    color:#F4D9A6;
+    background:linear-gradient(180deg,rgba(222,184,116,.23) 0%,rgba(222,184,116,.10) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 14px rgba(0,0,0,.2);
+  }
+  .nav-item.active::before{
+    content:"";position:absolute;left:-14px;top:11px;bottom:11px;width:3px;border-radius:0 3px 3px 0;
+    background:linear-gradient(180deg,#F4D9A0,#C8964C);
+    box-shadow:0 0 10px rgba(231,196,133,.7);
+  }
+  .nav-item .nav-dot{
+    position:absolute;top:9px;right:9px;width:6px;height:6px;border-radius:50%;
+    background:#E7B866;box-shadow:0 0 0 2px #14231E;
+  }
+  .nav-item svg{width:20px;height:20px;}
+  .rail-spacer{flex:1;}
+  .rail-sep{width:24px;height:1px;background:rgba(255,255,255,.11);margin:14px 0;}
+  .rail-avatar{
+    width:36px;height:36px;border-radius:50%;display:grid;place-items:center;position:relative;
+    background:linear-gradient(150deg,#2D5345,#1B392E);
+    border:1px solid rgba(230,201,146,.48);
+    color:#F1D9AE;font-size:12.5px;font-weight:700;letter-spacing:.02em;
+  }
+  .rail-avatar::after{
+    content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;
+    background:#68B98E;border:2px solid #121F1A;
+  }
+
+  /* ============ Main ============ */
+  .main{flex:1;min-width:0;padding:22px 24px 22px;display:flex;flex-direction:column;position:relative;}
+  .topbar{height:30px;display:flex;align-items:center;justify-content:space-between;}
+  .crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+  .crumb b{color:var(--ink-2);font-weight:600;}
+  .crumb svg{width:12px;height:12px;color:#A6ACA5;}
+  .top-actions{display:flex;align-items:center;gap:14px;}
+  .sync{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);}
+  .sync-dot{width:6px;height:6px;border-radius:50%;background:#4E9B78;box-shadow:0 0 0 3px rgba(78,155,120,.14);}
+  .ghost-btn{
+    height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line-strong);
+    background:rgba(255,255,255,.62);display:inline-flex;align-items:center;gap:7px;
+    font-size:12px;font-weight:600;color:var(--ink-2);
+    transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+  }
+  .ghost-btn:hover{background:#fff;border-color:#C8BDA8;box-shadow:0 4px 10px rgba(23,35,30,.07);}
+  .ghost-btn:active{transform:translateY(1px);}
+  .ghost-btn svg{width:14px;height:14px;color:#7B6D54;}
+
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;margin-top:11px;}
+  .page-head h1{margin:0;font-size:29px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:#14201A;}
+  .subtitle{margin:7px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted);}
+  .hero{text-align:right;padding-bottom:1px;}
+  .hero-label{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--muted);}
+  .fx-badge{
+    width:17px;height:17px;border-radius:6px;background:var(--brass-soft);color:var(--brass-deep);
+    display:inline-grid;place-items:center;font:italic 700 11px var(--serif);line-height:1;
+  }
+  .hero-value{
+    margin-top:2px;font-family:var(--serif);font-size:31px;line-height:1.14;font-weight:700;
+    color:#173B2F;letter-spacing:-.012em;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;
+  }
+  .hero-value .cur{font-size:18px;font-weight:400;color:#7E8B83;margin-right:3px;}
+  .hero-sub{margin-top:3px;font-size:11px;color:var(--muted-2);white-space:nowrap;}
+
+  /* ============ Filter bar ============ */
+  .filter-bar{
+    margin-top:15px;display:flex;align-items:center;gap:10px;
+    padding:13px 14px;border-radius:18px;position:relative;z-index:40;
+    background:rgba(255,255,255,.88);border:1px solid var(--line);
+    box-shadow:0 10px 26px rgba(25,38,31,.055), inset 0 1px 0 #fff;
+  }
+  .field-wrap{position:relative;}
+  .field-btn{
+    display:flex;align-items:center;gap:10px;height:46px;padding:0 12px 0 8px;
+    border-radius:13px;border:1px solid #E7E1D4;background:#FCFBF7;text-align:left;
+    transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+  }
+  .field-btn:hover{border-color:#D3C7B0;background:#fff;}
+  .field-wrap.open .field-btn{border-color:#C7A970;background:#fff;box-shadow:0 0 0 3px rgba(176,131,63,.12);}
+  #rangeField .field-btn{width:252px;}
+  #peopleField .field-btn{width:246px;}
+  .field-icon{
+    width:30px;height:30px;border-radius:9px;background:#F1ECE1;color:#6C6048;
+    display:grid;place-items:center;flex:none;
+  }
+  .field-icon svg{width:16px;height:16px;}
+  .field-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
+  .field-label{font-size:10px;line-height:1;font-weight:600;letter-spacing:.08em;color:#7F857F;}
+  .field-value{font-size:13px;line-height:1.1;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .range-val{display:inline-flex;align-items:center;font-family:var(--num);font-size:12.5px;font-weight:600;letter-spacing:.01em;}
+  .range-arrow{display:inline-block;margin:0 5px;font-weight:500;color:#A5A99F;}
+  .field-chev{width:14px;height:14px;flex:none;color:#959B94;transition:transform .18s ease,color .18s ease;}
+  .field-wrap.open .field-chev{transform:rotate(180deg);color:var(--brass-deep);}
+
+  .confirm-btn{
+    margin-left:4px;height:46px;padding:0 20px 0 16px;border-radius:13px;position:relative;overflow:hidden;
+    border:1px solid rgba(17,45,35,.92);
+    background:linear-gradient(180deg,#285647 0%,#1B4134 52%,#16382C 100%);
+    color:#FFF8EA;font-size:13.5px;font-weight:600;letter-spacing:.06em;
+    display:inline-flex;align-items:center;gap:8px;
+    box-shadow:0 8px 18px rgba(22,56,44,.24), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.2);
+    transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+  }
+  .confirm-btn::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:50%;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,0));
+  }
+  .confirm-btn:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 10px 22px rgba(22,56,44,.28), inset 0 1px 0 rgba(255,255,255,.2);}
+  .confirm-btn:active{transform:translateY(0);filter:brightness(.98);}
+  .confirm-btn.confirmed{background:linear-gradient(180deg,#2E6E56 0%,#205241 100%);}
+  .confirm-btn.attention{box-shadow:0 0 0 3px rgba(190,145,79,.25), 0 8px 18px rgba(22,56,44,.24), inset 0 1px 0 rgba(255,255,255,.18);}
+  .confirm-btn.attention::after{
+    content:"";position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;
+    background:#F2C777;box-shadow:0 0 8px rgba(242,199,119,.95);
+  }
+  .confirm-btn svg{width:16px;height:16px;color:#F0CF91;position:relative;flex:none;}
+  .btn-label{position:relative;}
+
+  .filter-status{margin-left:auto;padding-right:6px;display:flex;align-items:center;gap:9px;}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:#4E9B78;box-shadow:0 0 0 3px rgba(78,155,120,.14);flex:none;transition:background .18s ease,box-shadow .18s ease;}
+  .status-text{display:flex;flex-direction:column;gap:3px;}
+  .status-title{font-size:12px;font-weight:600;line-height:1.1;color:var(--ink-2);white-space:nowrap;}
+  .status-sub{font-size:10.5px;line-height:1.1;color:var(--muted-2);white-space:nowrap;}
+  .filter-status.dirty .status-dot{background:#C98B2E;box-shadow:0 0 0 3px rgba(201,139,46,.16);}
+  .filter-status.dirty .status-title{color:#8A5A14;}
+
+  /* popovers */
+  .popover{
+    position:absolute;top:calc(100% + 10px);left:0;padding:8px;z-index:70;
+    background:#FFFEFB;border:1px solid #E5DDCE;border-radius:15px;
+    box-shadow:0 22px 48px rgba(20,35,28,.18), 0 4px 10px rgba(20,35,28,.06);
+    opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.985);
+    transform-origin:top left;transition:opacity .16s ease,transform .16s ease,visibility .16s;
+  }
+  .field-wrap.open .popover{opacity:1;visibility:visible;pointer-events:auto;transform:none;}
+  #peoplePop{width:284px;}
+  .pop-head{display:flex;align-items:center;justify-content:space-between;padding:5px 8px 7px;}
+  .pop-title{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);}
+  .pop-note{font-size:10px;color:#A0A69E;}
+  .pop-link{border:0;background:none;padding:2px 5px;border-radius:5px;font-size:11px;font-weight:600;color:var(--brass-deep);}
+  .pop-link:hover{background:var(--brass-soft);}
+
+  /* date range calendar */
+  .popover.range-pop{width:498px;padding:13px 15px 12px;border-radius:16px;}
+  .range-top{display:flex;align-items:center;justify-content:space-between;padding:0 1px 8px;}
+  .range-presets{display:flex;gap:2px;}
+  .range-presets button{border:0;background:transparent;padding:4px 8px;border-radius:7px;font-size:11px;font-weight:600;color:#7C6C50;transition:background .14s ease,color .14s ease;}
+  .range-presets button:hover{background:var(--brass-soft);color:var(--brass-deep);}
+  .cal-head{display:flex;align-items:center;gap:4px;margin-bottom:4px;}
+  .cal-titles{flex:1;display:flex;gap:14px;}
+  .cal-title{flex:1;text-align:center;font-size:12.5px;font-weight:700;letter-spacing:.02em;color:#22302A;}
+  .cal-nav{width:26px;height:26px;border-radius:8px;border:0;background:transparent;display:grid;place-items:center;color:#7E857E;transition:background .14s ease,color .14s ease;flex:none;}
+  .cal-nav:hover{background:#F4EFE3;color:#4B4335;}
+  .cal-nav svg{width:13px;height:13px;}
+  .cal-body{display:flex;gap:14px;}
+  .cal-grid{flex:1;min-width:0;}
+  .cal-week{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px;}
+  .cal-week span{height:24px;display:grid;place-items:center;font-size:10px;font-weight:600;color:#9AA099;}
+  .cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 2px;}
+  .cal-cell{
+    position:relative;height:31px;padding:0;border:0;border-radius:8px;background:transparent;
+    display:grid;place-items:center;font-family:var(--num);font-size:11.5px;font-weight:600;
+    color:#33403A;font-variant-numeric:tabular-nums;
+    transition:background .12s ease,color .12s ease,box-shadow .12s ease;
+  }
+  .cal-cell.blank{pointer-events:none;}
+  .cal-cell:not(.blank):hover{background:#F5EFE2;}
+  .cal-cell.has-data::after{content:"";position:absolute;left:50%;bottom:3.5px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#C79A52;}
+  .cal-cell.is-today{box-shadow:inset 0 0 0 1px #D3BF97;}
+  .cal-cell.in-range{background:#E9F1EB;color:#1B4134;}
+  .cal-cell.in-range:hover{background:#DFEBE3;}
+  .cal-cell.is-preview{background:#F4EDDD;color:#6A5527;}
+  .cal-cell.is-preview:hover{background:#EFE5CF;}
+  .cal-cell.is-preview:not(.in-range){background:#EFE3CB;color:#5A4720;box-shadow:inset 0 0 0 1px #D2B98A;}
+  .cal-cell.is-start,.cal-cell.is-end{background:linear-gradient(180deg,#2C5C4A 0%,#1B4134 100%);color:#FFF8EA;box-shadow:0 3px 8px rgba(24,60,46,.26);}
+  .cal-cell.is-start.has-data::after,.cal-cell.is-end.has-data::after{background:#F0CF91;}
+  .range-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #EFE8DA;}
+  .range-read{display:flex;align-items:center;gap:6px;font-size:11px;color:#8A8F88;white-space:nowrap;min-height:24px;}
+  .rd-tag{font-size:10px;font-weight:600;letter-spacing:.04em;color:#9A8F79;}
+  .range-read b{font-family:var(--num);font-size:11.5px;font-weight:600;color:#21302A;letter-spacing:.01em;}
+  .range-read b.pending{font-family:var(--sans);font-size:11px;font-weight:500;color:#A8A194;}
+  .rd-arrow{color:#B9B3A6;}
+  .rd-days{margin-left:4px;padding:2px 6px;border-radius:6px;background:#F3EEE2;font-family:var(--num);font-size:10px;font-weight:600;color:#7A6338;}
+  .rd-days:empty{display:none;}
+  .range-done{
+    height:30px;padding:0 14px;border-radius:9px;border:1px solid #21473A;
+    background:linear-gradient(180deg,#2B5A49,#1D4638);color:#FFF8EA;
+    font-size:11.5px;font-weight:600;letter-spacing:.04em;
+    box-shadow:0 4px 10px rgba(24,60,46,.22), inset 0 1px 0 rgba(255,255,255,.14);
+    transition:filter .14s ease,transform .14s ease;
+  }
+  .range-done:hover{filter:brightness(1.07);transform:translateY(-1px);}
+  .range-done:active{transform:none;}
+  .person-row{display:flex;align-items:center;gap:9px;height:46px;padding:0 8px;border-radius:10px;cursor:pointer;transition:background .14s ease;}
+  .person-row:hover{background:#F7F3EA;}
+  .person-row input{position:absolute;opacity:0;width:0;height:0;}
+  .cb-ui{
+    width:17px;height:17px;border-radius:5.5px;border:1.5px solid #CFC5B2;background:#fff;flex:none;
+    display:grid;place-items:center;transition:background .14s ease,border-color .14s ease,box-shadow .14s ease;
+  }
+  .cb-ui svg{width:11px;height:11px;color:#fff;opacity:0;transform:scale(.7);transition:opacity .14s ease,transform .14s ease;}
+  .person-row input:checked + .cb-ui{background:linear-gradient(180deg,#2B5C49,#1D4738);border-color:#1D4738;box-shadow:0 2px 5px rgba(29,71,56,.25);}
+  .person-row input:checked + .cb-ui svg{opacity:1;transform:none;}
+  .person-row input:focus-visible + .cb-ui{outline:2px solid #C39A58;outline-offset:2px;}
+  .avatar{
+    width:28px;height:28px;border-radius:9px;flex:none;display:grid;place-items:center;
+    background:var(--soft);color:var(--c);font-size:11.5px;font-weight:700;line-height:1;
+  }
+  .avatar.sm{width:26px;height:26px;border-radius:8px;font-size:11px;}
+  .person-info{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+  .person-name{font-size:12.5px;font-weight:600;line-height:1.2;color:var(--ink-2);}
+  .person-meta{font-size:10.5px;line-height:1.1;color:var(--muted-2);}
+  .person-amt{font-family:var(--num);font-size:11px;color:#7A8179;white-space:nowrap;font-variant-numeric:tabular-nums;}
+
+  /* ============ Table card ============ */
+  .table-card{
+    margin-top:15px;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;position:relative;
+    box-shadow:0 18px 44px rgba(24,38,31,.07), inset 0 1px 0 #fff;
+  }
+  .table-head{
+    height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;
+    border-bottom:1px solid #EFE9DD;background:linear-gradient(180deg,#FFFFFF,#FDFCF8);
+  }
+  .table-title-group{display:flex;align-items:center;gap:9px;}
+  .table-head h2{margin:0;font-size:15px;line-height:1;font-weight:700;letter-spacing:-.01em;color:#19241F;}
+  .count-pill{
+    height:22px;padding:0 9px;border-radius:99px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+    background:#F2F5F1;border:1px solid #E1EAE3;color:#416457;font-size:10.5px;font-weight:600;
+  }
+  .count-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:#4F9B79;}
+  .legend{display:flex;align-items:center;gap:14px;}
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:#7B817B;white-space:nowrap;}
+  .legend-ico{width:19px;height:19px;border-radius:6px;display:grid;place-items:center;flex:none;}
+  .legend-ico svg{width:11px;height:11px;}
+  .legend-ico.sel{background:#fff;border:1px solid #D7CDBB;color:#7C6A4A;}
+  .legend-ico.edit{background:#FBF7EE;border:1px solid #E1D5C0;color:#9A7741;}
+  .legend-ico.calc{background:#EEF4EF;color:#2B6650;font:italic 700 11px var(--serif);}
+
+  .table-scroll{overflow-x:auto;}
+  table.ledger{width:100%;min-width:1318px;border-collapse:separate;border-spacing:0;table-layout:fixed;}
+
+  /* header bands */
+  .band-row th{
+    height:29px;padding:0 12px;text-align:left;vertical-align:middle;white-space:nowrap;
+    font-size:10.5px;font-weight:600;letter-spacing:.04em;
+  }
+  .band-left{background:#F7F4EC;color:#636A63;border-bottom:1px solid #EDE7DB;padding-left:15px !important;}
+  .band-right{background:#F0E7D5;color:#6B5838;border-bottom:1px solid #E4D7BE;border-left:2px solid #D6C5A2;padding-left:13px !important;}
+  .band-no{font-family:var(--num);font-size:9px;font-weight:700;letter-spacing:.06em;color:#98A59D;margin-right:6px;}
+  .band-right .band-no{color:#B08B50;}
+  .band-sub{font-family:var(--num);font-size:8.5px;font-weight:600;letter-spacing:.16em;opacity:.55;margin-left:6px;}
+  .band-note{margin-left:10px;padding-left:10px;border-left:1px solid rgba(110,95,70,.2);font-size:10.5px;font-weight:500;letter-spacing:.02em;opacity:.85;}
+
+  /* column headers */
+  .col-row th{
+    height:42px;padding:0 8px;text-align:left;vertical-align:middle;white-space:nowrap;
+    background:#FCFAF5;border-bottom:1px solid #E2DACB;
+    font-size:11.5px;font-weight:600;letter-spacing:.01em;color:#606861;
+  }
+  .col-row th:first-child{padding-left:14px;}
+  .col-row th:last-child{padding-right:12px;}
+  .col-row th.zone-head{background:#F6EFE0;color:#5B4E37;border-bottom-color:#D9CCB3;}
+  .col-row th.first-zone{border-left:2px solid #D6C5A2;padding-left:14px;}
+  .ta-l{text-align:left !important;}
+  .ta-c{text-align:center !important;}
+  .ta-r{text-align:right !important;}
+  .col-row th.ta-r{padding-right:12px;}
+
+  /* body */
+  tbody td{
+    height:54px;padding:0 8px;vertical-align:middle;
+    font-size:12.5px;color:#24312B;background:#fff;border-bottom:1px solid #F1ECE2;
+  }
+  .detail-row:hover td:not(.zone):not(.sourcer-cell){background:#FDFBF6;}
+  .num{font-family:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;padding-right:12px !important;}
+  .cur{font-family:var(--num);font-size:10.5px;font-weight:500;color:#969A90;margin-right:1.5px;}
+  .sourcer-cell{
+    padding:0 4px 0 13px !important;background:#fff !important;border-bottom:1px solid #E9E3D6 !important;
+    position:relative;
+  }
+  .sourcer-cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);opacity:.92;}
+  .sourcer-inner{display:flex;align-items:center;gap:7px;}
+  .sourcer-cell .avatar{width:27px;height:27px;border-radius:9px;font-size:11.5px;}
+  .sourcer-name{font-size:13px;font-weight:700;line-height:1.2;letter-spacing:.01em;color:#17231E;white-space:nowrap;}
+  .sourcer-meta{margin-top:3px;font-family:var(--num);font-size:10px;line-height:1.05;color:#7E857F;white-space:nowrap;letter-spacing:.01em;}
+  .client-cell{font-weight:600;color:#1F2C26;}
+  .candidate-cell{color:#2C3833;}
+  .date-cell{font-family:var(--num);font-size:12px;letter-spacing:.02em;color:#5B645E;white-space:nowrap;}
+
+  .rate-select{
+    -webkit-appearance:none;appearance:none;width:58px;height:30px;padding:0 19px 0 9px;
+    border:1px solid #D8CFBE;border-radius:9px;cursor:pointer;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236F756E' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center;
+    font-family:var(--num);font-size:12px;font-weight:600;color:#1F2C26;
+    box-shadow:0 1px 2px rgba(25,38,31,.05), inset 0 1px 0 #fff;
+    transition:border-color .16s ease,box-shadow .16s ease;
+  }
+  .rate-select:hover{border-color:#BFA97F;}
+  .rate-select:focus{outline:none;border-color:#B0833F;box-shadow:0 0 0 3px rgba(176,131,63,.15);}
+
+  /* reserved settlement zone on detail rows */
+  .zone{
+    background:#FAF7F0 !important;border-left:1px solid #EFE7D8 !important;border-bottom:1px solid #F1EBDF !important;
+    padding:0 !important;
+  }
+  .zone-first{border-left:2px solid #D9CAB0 !important;}
+  .zone.hatch{
+    background-color:#FAF7F0 !important;
+    background-image:repeating-linear-gradient(135deg, transparent 0px, transparent 7px, rgba(160,130,80,.06) 7px, rgba(160,130,80,.06) 8px) !important;
+  }
+
+  /* summary row */
+  .summary-row td{
+    height:56px;padding:0 8px;vertical-align:middle;
+    background:#F8F4EB;border-top:1px solid #D9CDB5;border-bottom:1px solid #E3D8C2;
+  }
+  .summary-label{color:#6B6453;font-size:11.5px;white-space:nowrap;}
+  .subtotal-tag{
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-right:8px;border-radius:6px;
+    background:linear-gradient(180deg,#EAD9BA,#DFC9A1);color:#5E4519;
+    font-size:10px;font-weight:700;letter-spacing:.08em;box-shadow:inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .subtotal-text{font-weight:600;color:#4E4939;margin-right:8px;}
+  .subtotal-hint{font-size:10.5px;color:#8C816C;}
+  .summary-row td.sum-cell{background:#F5EFE2 !important;border-left:1px solid #E8DDC8 !important;border-top-color:#D9CDB5 !important;border-bottom-color:#E3D8C2 !important;}
+  .summary-row td.sum-cell.zone-first{border-left:2px solid #D2C09C !important;padding:0 12px !important;text-align:right;}
+  .summary-row .num{font-size:12.5px;font-weight:600;color:#1D2A24;}
+  .summary-row .num .cur{color:#978F7E;}
+  .summary-row td.input-cell{padding:0 4px !important;text-align:center;}
+  .input-wrap{position:relative;display:inline-flex;align-items:center;width:68px;}
+  .input-wrap.wide{width:80px;}
+  .input-wrap input{
+    width:100%;height:30px;padding:0 8px;border:1px solid #D7CAB3;border-radius:9px;
+    background:#FFFDF9;text-align:right;font-family:var(--num);font-size:12px;font-weight:600;color:#1E2B25;
+    box-shadow:inset 0 1px 2px rgba(60,45,20,.06), 0 1px 0 rgba(255,255,255,.7);
+    transition:border-color .16s ease,box-shadow .16s ease,background .16s ease;
+    font-variant-numeric:tabular-nums;
+  }
+  .input-wrap.suffix input{padding-right:19px;}
+  .input-wrap.prefix input{padding-left:19px;padding-right:6px;}
+  .input-wrap .affix{position:absolute;font-family:var(--num);font-size:10.5px;font-weight:600;color:#9B8D75;pointer-events:none;}
+  .input-wrap.suffix .affix{right:8px;}
+  .input-wrap.prefix .affix{left:8px;}
+  .input-wrap input:hover{border-color:#C4B292;}
+  .input-wrap input:focus{outline:none;border-color:#B0833F;background:#fff;box-shadow:0 0 0 3px rgba(176,131,63,.16);}
+
+  .payable-cell{
+    text-align:center !important;padding:0 6px !important;border-left:0 !important;border-top:0 !important;border-bottom:0 !important;
+    border-radius:0 11px 11px 0;
+    background:linear-gradient(155deg,#275747 0%,#1B4335 58%,#15382C 100%) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 5px 12px rgba(21,56,44,.22);
+  }
+  .payable-cell.neg{background:linear-gradient(155deg,#6C342C 0%,#4D221D 100%) !important;}
+  .payable-inner{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;}
+  .payable-cell .cur{color:#E8CE9C !important;font-size:10.5px !important;margin-right:1px;}
+  .payable-cell .val{font-family:var(--num);font-size:13px;font-weight:700;letter-spacing:.01em;color:#FFF9EC;font-variant-numeric:tabular-nums;}
+
+  .gap-row td{height:10px;padding:0;background:#F4F0E7;border:0;}
+
+  /* grand total */
+  .grand-row td{height:58px;padding:0 8px;background:#16261F;color:#F4EBD9;border:0;vertical-align:middle;}
+  .grand-label{padding-left:14px !important;white-space:nowrap;}
+  .grand-label-inner{display:flex;align-items:center;justify-content:space-between;padding-right:4px;}
+  .grand-kicker{display:inline-block;margin-right:9px;font-family:var(--num);font-size:9px;font-weight:700;letter-spacing:.16em;color:#D7B472;vertical-align:1px;}
+  .grand-title{margin-right:9px;font-size:14px;font-weight:700;letter-spacing:.02em;color:#FFF7E8;}
+  .grand-meta{font-size:11px;color:rgba(244,235,217,.62);}
+  .grand-code{font-family:var(--serif);font-style:italic;font-size:9.5px;letter-spacing:.16em;color:rgba(215,180,114,.62);}
+  .grand-num{font-family:var(--num);font-size:12.5px;font-weight:600;text-align:right;color:#F8EFDD;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .grand-num .cur{color:rgba(244,235,217,.48);}
+  .grand-empty{padding-top:2px;text-align:center;font-family:var(--num);font-size:11px;color:rgba(244,235,217,.28);}
+  .grand-payable{
+    padding:0 4px !important;text-align:center !important;
+    background:linear-gradient(135deg,#EACD91 0%,#DDB56C 55%,#CFA152 100%) !important;
+    color:#1B2A23 !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .gp-label{display:block;margin-bottom:3px;font-family:var(--sans);font-size:9px;font-weight:700;letter-spacing:.1em;line-height:1;color:#6D5120;}
+  .gp-line{display:flex;align-items:baseline;justify-content:center;gap:1px;font-family:var(--num);font-size:16px;font-weight:700;line-height:1;color:#1A2A23;letter-spacing:.005em;font-variant-numeric:tabular-nums;}
+  .gp-line .cur{font-size:11px;font-weight:600;color:#5A441B;margin-right:1px;}
+
+  /* empty state */
+  .empty-row td{height:624px;text-align:center;vertical-align:middle;background:#FDFCF8 !important;border-bottom:0;}
+  .empty-ico{width:56px;height:56px;margin:0 auto 13px;border-radius:18px;background:#F3EEE2;color:#9B8764;display:grid;place-items:center;}
+  .empty-ico svg{width:26px;height:26px;}
+  .empty-title{font-size:14px;font-weight:700;color:#2B3932;}
+  .empty-desc{margin-top:5px;font-size:12px;color:#858C85;}
+  .empty-btn{
+    margin-top:14px;height:34px;padding:0 15px;border-radius:10px;border:1px solid #D3C5AA;background:#fff;
+    font-size:12px;font-weight:600;color:#4C4230;box-shadow:0 3px 8px rgba(40,32,18,.06);
+  }
+  .empty-btn:hover{background:#FBF7EE;border-color:#BFA97F;}
+
+  /* formula footnote */
+  .formula-bar{margin-top:11px;padding:0 4px;display:flex;align-items:center;flex-wrap:wrap;font-size:11px;color:#7A817A;}
+  .formula-label{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-weight:700;color:#5F665F;white-space:nowrap;}
+  .formula-dot{width:16px;height:16px;border-radius:5px;background:#EAE2D1;color:#7A6338;display:inline-grid;place-items:center;font:italic 700 10px var(--serif);}
+  .formula-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+  .formula-item + .formula-item::before{content:"";width:1px;height:10px;margin:0 10px;background:#D6CFC1;}
+  .formula-item code{padding:2px 5px;border-radius:5px;background:#ECE6D9;font-family:var(--num);font-size:10.5px;font-weight:600;letter-spacing:.01em;color:#564B37;}
+  .formula-item em{font-style:normal;font-size:10.5px;color:#7C837C;}
+
+  /* toast */
+  .toast{
+    position:absolute;left:50%;bottom:24px;z-index:90;transform:translate(-50%,10px);
+    padding:10px 16px;border-radius:11px;background:#1B2B24;color:#F8EFDD;font-size:12px;font-weight:500;
+    box-shadow:0 14px 32px rgba(15,28,22,.3);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;
+    display:flex;align-items:center;gap:8px;white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .toast svg{width:14px;height:14px;color:#E7C583;}
+
+  /* focus */
+  :focus-visible{outline:2px solid #B0833F;outline-offset:2px;}
+  .field-btn:focus-visible,.confirm-btn:focus-visible,.ghost-btn:focus-visible{outline-offset:2px;}
+  .rate-select:focus-visible,.input-wrap input:focus-visible{outline:none;}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="viewport" id="viewport">
+  <div class="stage" id="stage">
+
+    <!-- ===== Left rail ===== -->
+    <aside class="rail" aria-label="主导航">
+      <div class="logo" title="MERIT 结算台" aria-label="MERIT 结算台">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 19V7.2c0-.6.7-.9 1.1-.4L12 14l6.9-7.2c.4-.5 1.1-.2 1.1.4V19" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 19h16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <nav class="nav">
+        <button class="nav-item" type="button" title="工作台" aria-label="工作台">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+        </button>
+        <button class="nav-item active" type="button" title="提成结算" aria-label="提成结算" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v15.5l-3.2-2-2.9 2-2.9-2-3.2 2V5A1.5 1.5 0 0 1 6 3.5Z"/><path d="M8.7 8.6h6.6M8.7 12.2h6.6M8.7 15.8h3.6"/></svg>
+          <span class="nav-dot" aria-hidden="true"></span>
+        </button>
+        <button class="nav-item" type="button" title="顾问管理" aria-label="顾问管理">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.2" cy="8.2" r="3.2"/><path d="M3.5 19.2c.6-3 2.9-4.7 5.7-4.7s5.1 1.7 5.7 4.7"/><path d="M16.2 5.4a3.1 3.1 0 0 1 0 5.9M17.4 14.8c1.9.5 3.1 2 3.4 4.1"/></svg>
+        </button>
+        <button class="nav-item" type="button" title="客户与职位" aria-label="客户与职位">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.2" width="17" height="12.3" rx="2.4"/><path d="M8.8 7.2V5.8A1.8 1.8 0 0 1 10.6 4h2.8a1.8 1.8 0 0 1 1.8 1.8v1.4M3.5 12.3h17"/></svg>
+        </button>
+        <button class="nav-item" type="button" title="报表中心" aria-label="报表中心">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M7 16V9.2M12 16V5.2M17 16v-4.6"/></svg>
+        </button>
+        <button class="nav-item" type="button" title="规则设置" aria-label="规则设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h9.5M18.5 7.5H20M4 16.5h3.5M12.5 16.5H20"/><circle cx="16" cy="7.5" r="2.2"/><circle cx="10" cy="16.5" r="2.2"/></svg>
+        </button>
+      </nav>
+      <div class="rail-spacer"></div>
+      <div class="rail-sep"></div>
+      <div class="rail-avatar" title="风冷冷" aria-label="风冷冷">风</div>
+    </aside>
+
+    <!-- ===== Main ===== -->
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb">
+          <span>结算中心</span>
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 2.2 8 6l-3.8 3.8"/></svg>
+          <b>顾问提成结算</b>
+        </div>
+        <div class="top-actions">
+          <span class="sync"><span class="sync-dot"></span>数据已同步 · 12-30 16:42</span>
+          <button class="ghost-btn" type="button" id="exportBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.8 12 15.3l4.5-4.5M5 19.5h14"/></svg>
+            导出明细
+          </button>
+        </div>
+      </header>
+
+      <section class="page-head">
+        <div>
+          <h1>顾问提成结算</h1>
+          <p class="subtitle">按入职日期区间筛选；一位 sourcer 可含多笔入职，右侧结算字段按 sourcer 汇总为一行。</p>
+        </div>
+        <div class="hero">
+          <div class="hero-label"><span class="fx-badge">ƒ</span>试算应发合计</div>
+          <div class="hero-value"><span class="cur" id="heroCur">¥</span><span id="heroTotal">49,653.50</span></div>
+          <div class="hero-sub" id="heroSub">3 位顾问 · 7 笔入职 · 已扣减员工成本 ¥17,300.00</div>
+        </div>
+      </section>
+
+      <!-- Row 1: filter -->
+      <section class="filter-bar" aria-label="筛选条件">
+        <div class="field-wrap" id="rangeField">
+          <button class="field-btn" type="button" id="rangeBtn" aria-haspopup="dialog" aria-expanded="false">
+            <span class="field-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="3"/><path d="M3.5 9.8h17M8 3.5v3.2M16 3.5v3.2"/></svg>
+            </span>
+            <span class="field-text">
+              <span class="field-label">入职日期</span>
+              <span class="field-value range-val" id="rangeValue"><span>2026-12-01</span><span class="range-arrow">→</span><span>2026-12-31</span></span>
+            </span>
+            <svg class="field-chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 5.4 7 9.2l3.8-3.8"/></svg>
+          </button>
+          <div class="popover range-pop" id="rangePop" role="dialog" aria-label="选择入职日期范围"></div>
+        </div>
+
+        <div class="field-wrap" id="peopleField">
+          <button class="field-btn" type="button" id="peopleBtn" aria-haspopup="true" aria-expanded="false">
+            <span class="field-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.2" cy="8.2" r="3.2"/><path d="M3.5 19.2c.6-3 2.9-4.7 5.7-4.7s5.1 1.7 5.7 4.7"/><path d="M16.2 5.4a3.1 3.1 0 0 1 0 5.9M17.4 14.8c1.9.5 3.1 2 3.4 4.1"/></svg>
+            </span>
+            <span class="field-text">
+              <span class="field-label">人员名单</span>
+              <span class="field-value" id="peopleValue">全部顾问 · 3 人</span>
+            </span>
+            <svg class="field-chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 5.4 7 9.2l3.8-3.8"/></svg>
+          </button>
+          <div class="popover" id="peoplePop" role="dialog" aria-label="选择人员名单"></div>
+        </div>
+
+        <button class="confirm-btn" type="button" id="confirmBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m8.4 12.2 2.5 2.5 4.8-5.1"/></svg>
+          <span class="btn-label" id="confirmLabel">确认</span>
+        </button>
+
+        <div class="filter-status" id="statusBox" aria-live="polite">
+          <span class="status-dot"></span>
+          <div class="status-text">
+            <span class="status-title" id="statusTitle">试算结果已是最新</span>
+            <span class="status-sub" id="statusSub">数据截至 12-30 16:42</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Part 2: table -->
+      <section class="table-card" aria-label="提成明细">
+        <div class="table-head">
+          <div class="table-title-group">
+            <h2>提成明细</h2>
+            <span class="count-pill" id="countPill">3 位顾问 · 7 笔入职</span>
+          </div>
+          <div class="legend" aria-label="单元格图例">
+            <span class="legend-item">
+              <span class="legend-ico sel"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.2 6 7.7l3.5-3.5"/></svg></span>
+              下拉可选
+            </span>
+            <span class="legend-item">
+              <span class="legend-ico edit"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 2.2 9.8 3.6 4.3 9.1l-2 .5.5-2 5.6-5.4Z"/></svg></span>
+              手动填写
+            </span>
+            <span class="legend-item">
+              <span class="legend-ico calc">ƒ</span>
+              自动计算
+            </span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="ledger" aria-label="顾问提成结算表">
+            <colgroup>
+              <col style="width:101px"><col style="width:107px"><col style="width:89px"><col style="width:100px"><col style="width:86px"><col style="width:84px"><col style="width:92px">
+              <col style="width:98px"><col style="width:88px"><col style="width:96px"><col style="width:78px"><col style="width:104px"><col style="width:92px"><col style="width:103px">
+            </colgroup>
+            <thead>
+              <tr class="band-row">
+                <th colspan="7" class="band-left" scope="colgroup"><span class="band-no">01</span>入职明细<span class="band-sub">DETAIL</span><span class="band-note">一名候选人一行</span></th>
+                <th colspan="7" class="band-right" scope="colgroup"><span class="band-no">02</span>顾问结算<span class="band-sub">SETTLEMENT</span><span class="band-note">每位 sourcer 仅一行</span></th>
+              </tr>
+              <tr class="col-row">
+                <th scope="col">sourcer</th>
+                <th scope="col">client</th>
+                <th scope="col">candidate</th>
+                <th scope="col">onBoardDate</th>
+                <th scope="col" class="ta-r">GP</th>
+                <th scope="col" class="ta-c">业绩占比</th>
+                <th scope="col" class="ta-r">amount</th>
+                <th scope="col" class="ta-r zone-head first-zone">total amount</th>
+                <th scope="col" class="ta-c zone-head">分成比率</th>
+                <th scope="col" class="ta-r zone-head">美金提成</th>
+                <th scope="col" class="ta-c zone-head">汇率</th>
+                <th scope="col" class="ta-r zone-head">人民币提成</th>
+                <th scope="col" class="ta-c zone-head">员工成本</th>
+                <th scope="col" class="ta-c zone-head">应发提成</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+            <tfoot id="ledgerFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <div class="formula-bar" aria-label="计算口径">
+        <span class="formula-label"><span class="formula-dot">ƒ</span>计算口径</span>
+        <span class="formula-item"><code>amount</code><em>=</em><code>GP × 业绩占比</code></span>
+        <span class="formula-item"><code>total amount</code><em>=</em><code>Σ amount</code></span>
+        <span class="formula-item"><code>美金提成</code><em>=</em><code>total amount × 分成比率</code></span>
+        <span class="formula-item"><code>人民币提成</code><em>=</em><code>美金提成 × 汇率</code></span>
+        <span class="formula-item"><code>应发提成</code><em>=</em><code>人民币提成 − 员工成本</code></span>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.4 4.4L19 7.3"/></svg>
+      <span id="toastText">已导出当前明细</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ Data ============ */
+  const RATE_OPTIONS = [15,20,25,30,35,40];
+  const TODAY = "2026-12-30";
+  const DEFAULT_RANGE = { start:"2026-12-01", end:"2026-12-31" };
+  const RANGE_PRESETS = {
+    thisMonth:{ start:"2026-12-01", end:"2026-12-31" },
+    lastMonth:{ start:"2026-11-01", end:"2026-11-30" },
+    last7:{ start:"2026-12-24", end:"2026-12-30" }
+  };
+
+  const SOURCE_DATA = [
+    {
+      id:"lin", name:"林知夏", code:"SR-07", color:"#2B6A56", soft:"#E4EFEA",
+      split:40, fx:7.18, cost:6500,
+      rows:[
+        { client:"星澜科技", candidate:"周予安", date:"2026-12-02", gp:14000, rate:25 },
+        { client:"星澜科技", candidate:"陈嘉木", date:"2026-12-08", gp:18000, rate:25 },
+        { client:"云栖智能", candidate:"苏晚晴", date:"2026-12-15", gp:12000, rate:20 }
+      ]
+    },
+    {
+      id:"zhou", name:"周牧野", code:"SR-12", color:"#A0652C", soft:"#F7EADB",
+      split:35, fx:7.18, cost:5800,
+      rows:[
+        { client:"澄明资本", candidate:"顾言川", date:"2026-12-04", gp:20000, rate:25 },
+        { client:"远望能源", candidate:"许知微", date:"2026-12-18", gp:16000, rate:20 }
+      ]
+    },
+    {
+      id:"shen", name:"沈听澜", code:"SR-19", color:"#66568E", soft:"#ECE8F5",
+      split:30, fx:7.18, cost:5000,
+      rows:[
+        { client:"白泽医疗", candidate:"宋怀瑾", date:"2026-12-10", gp:22000, rate:20 },
+        { client:"远山生物", candidate:"叶清和", date:"2026-12-22", gp:13000, rate:25 }
+      ]
+    }
+  ];
+
+  const DATA_DATES = new Set(SOURCE_DATA.flatMap(g=>g.rows.map(r=>r.date)));
+
+  /* ============ State ============ */
+  const state = {
+    range:{ ...DEFAULT_RANGE },
+    draftRange:{ ...DEFAULT_RANGE },
+    selected:new Set(SOURCE_DATA.map(g=>g.id)),
+    draftSelected:new Set(SOURCE_DATA.map(g=>g.id)),
+    groups:SOURCE_DATA.map(g=>({ ...g, rows:g.rows.map(r=>({ ...r })) }))
+  };
+  let statusMode = "idle";      // idle | updated | dirty
+  let confirmTimer = null;
+  let toastTimer = null;
+  let calView = { y:2026, m:11 };   // 日历左侧月份（m 为 0 基）
+  let pendingStart = null;          // 区间选择中：已点下的开始日期
+  let hoverDate = null;
+
+  /* ============ DOM refs ============ */
+  const $ = (sel,root=document) => root.querySelector(sel);
+  const $$ = (sel,root=document) => Array.from(root.querySelectorAll(sel));
+  const bodyEl = $("#ledgerBody");
+  const footEl = $("#ledgerFoot");
+  const rangeField = $("#rangeField");
+  const peopleField = $("#peopleField");
+  const rangeBtn = $("#rangeBtn");
+  const peopleBtn = $("#peopleBtn");
+  const rangePop = $("#rangePop");
+  const peoplePop = $("#peoplePop");
+  const rangeValue = $("#rangeValue");
+  const peopleValue = $("#peopleValue");
+  const confirmBtn = $("#confirmBtn");
+  const confirmLabel = $("#confirmLabel");
+  const statusBox = $("#statusBox");
+  const statusTitle = $("#statusTitle");
+  const statusSub = $("#statusSub");
+  const countPill = $("#countPill");
+  const heroCur = $("#heroCur");
+  const heroTotal = $("#heroTotal");
+  const heroSub = $("#heroSub");
+  const stage = $("#stage");
+  const viewport = $("#viewport");
+  const toast = $("#toast");
+  const toastText = $("#toastText");
+
+  /* ============ Helpers ============ */
+  const nf = new Intl.NumberFormat("en-US",{ minimumFractionDigits:2, maximumFractionDigits:2 });
+  const nfInput = new Intl.NumberFormat("en-US",{ maximumFractionDigits:2 });
+  const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+  const fmt = n => nf.format(round2(Math.abs(n)));
+  const fmtInput = n => nfInput.format(round2(Math.abs(n)));
+  const trimNum = n => String(round2(n));
+  const getGroup = id => state.groups.find(g=>g.id===id);
+
+  function sameSet(a,b){
+    if(a.size !== b.size) return false;
+    for(const v of a){ if(!b.has(v)) return false; }
+    return true;
+  }
+  function rowsInRange(g, range){
+    return g.rows.filter(r=>r.date >= range.start && r.date <= range.end);
+  }
+  function visibleGroups(){
+    return state.groups
+      .filter(g=>state.selected.has(g.id))
+      .map(g=>({ g, rows:rowsInRange(g, state.range) }))
+      .filter(item=>item.rows.length > 0);
+  }
+  function calcGroup(g, rows){
+    const amounts = rows.map(r=>r.gp * r.rate / 100);
+    const total = amounts.reduce((a,b)=>a+b,0);
+    const usd = total * g.split / 100;
+    const rmb = usd * g.fx;
+    const pay = rmb - g.cost;
+    return { amounts, total, usd, rmb, pay };
+  }
+  function computeGrand(visible){
+    let total=0, usd=0, rmb=0, cost=0, pay=0, rowCount=0;
+    visible.forEach(({g,rows})=>{
+      const c = calcGroup(g,rows);
+      total += c.total; usd += c.usd; rmb += c.rmb; cost += g.cost; pay += c.pay; rowCount += rows.length;
+    });
+    return { total, usd, rmb, cost, pay, rowCount };
+  }
+  function rateOptions(selected){
+    return RATE_OPTIONS.map(v=>`<option value="${v}"${v===Number(selected)?" selected":""}>${v}%</option>`).join("");
+  }
+  function moneyCell(kind, value, key, extraClass=""){
+    const cur = kind === "usd" ? "$" : "¥";
+    return `<td class="num ${extraClass}"><span class="cur">${cur}</span><span class="val" data-cell="${key}">${fmt(value)}</span></td>`;
+  }
+
+  /* ============ Render table ============ */
+  function renderTable(){
+    const visible = visibleGroups();
+
+    if(visible.length === 0){
+      const noneSelected = state.selected.size === 0;
+      const span = `${state.range.start} 至 ${state.range.end}`;
+      bodyEl.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="14">
+            <div class="empty-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3.2v3.2M16 3.2v3.2M9 14.2h6"/></svg>
+            </div>
+            <div class="empty-title">${noneSelected ? "尚未选择顾问" : "所选日期区间暂无入职记录"}</div>
+            <div class="empty-desc">${noneSelected ? "在人员名单中至少勾选一位顾问，再点击「确认」重新试算。" : span + " 之间没有可结算的入职记录，调整开始或结束日期后再试。"}</div>
+            <button class="empty-btn" type="button" data-empty-action="reset">${noneSelected ? "选择全部顾问并确认" : "恢复默认区间并确认"}</button>
+          </td>
+        </tr>`;
+      footEl.innerHTML = "";
+    } else {
+      let html = "";
+      visible.forEach(({ g, rows }, gi) => {
+        const c = calcGroup(g, rows);
+        const n = rows.length;
+
+        rows.forEach((r, i) => {
+          const idx = g.rows.indexOf(r);
+          html += `<tr class="detail-row" data-gid="${g.id}">`;
+          if(i === 0){
+            html += `<td class="sourcer-cell" rowspan="${n}" style="--c:${g.color}">
+              <div class="sourcer-inner">
+                <span class="avatar" style="--c:${g.color};--soft:${g.soft}">${g.name.slice(0,1)}</span>
+                <div>
+                  <div class="sourcer-name">${g.name}</div>
+                  <div class="sourcer-meta">${g.code} · ${n} 笔</div>
+                </div>
+              </div>
+            </td>`;
+          }
+          html += `<td class="client-cell">${r.client}</td>`;
+          html += `<td class="candidate-cell">${r.candidate}</td>`;
+          html += `<td class="date-cell">${r.date}</td>`;
+          html += `<td class="num"><span class="cur">$</span><span class="val">${fmt(r.gp)}</span></td>`;
+          html += `<td class="ta-c"><select class="rate-select" data-gid="${g.id}" data-idx="${idx}" aria-label="${r.candidate} 的业绩占比">${rateOptions(r.rate)}</select></td>`;
+          html += `<td class="num"><span class="cur">$</span><span class="val" data-cell="amount-${g.id}-${idx}">${fmt(c.amounts[i])}</span></td>`;
+          html += `<td class="zone zone-first hatch" aria-hidden="true"></td>`;
+          for(let k=0;k<6;k++){ html += `<td class="zone hatch" aria-hidden="true"></td>`; }
+          html += `</tr>`;
+        });
+
+        const neg = c.pay < -0.004;
+        html += `<tr class="summary-row" data-gid="${g.id}">
+          <td class="summary-label" colspan="7"><span class="subtotal-tag">小计</span><span class="subtotal-text">${n} 笔入职汇总</span><span class="subtotal-hint">→ 统一计入右侧结算</span></td>
+          <td class="sum-cell zone-first num"><span class="cur">$</span><span class="val" data-cell="total-${g.id}">${fmt(c.total)}</span></td>
+          <td class="sum-cell input-cell"><div class="input-wrap suffix"><input class="summary-input" data-gid="${g.id}" data-field="split" type="text" inputmode="decimal" value="${trimNum(g.split)}" aria-label="${g.name} 的分成比率"><span class="affix">%</span></div></td>
+          <td class="sum-cell num"><span class="cur">$</span><span class="val" data-cell="usd-${g.id}">${fmt(c.usd)}</span></td>
+          <td class="sum-cell input-cell"><div class="input-wrap"><input class="summary-input" data-gid="${g.id}" data-field="fx" type="text" inputmode="decimal" value="${trimNum(g.fx)}" aria-label="${g.name} 的汇率"></div></td>
+          <td class="sum-cell num"><span class="cur">¥</span><span class="val" data-cell="rmb-${g.id}">${fmt(c.rmb)}</span></td>
+          <td class="sum-cell input-cell"><div class="input-wrap prefix wide"><span class="affix">¥</span><input class="summary-input" data-gid="${g.id}" data-field="cost" type="text" inputmode="decimal" value="${fmtInput(g.cost)}" aria-label="${g.name} 的员工成本"></div></td>
+          <td class="payable-cell${neg?" neg":""}" data-pay-cell="${g.id}"><span class="payable-inner"><span class="cur">${neg?"-¥":"¥"}</span><span class="val" data-cell="pay-${g.id}">${fmt(c.pay)}</span></span></td>
+        </tr>`;
+
+        if(gi < visible.length - 1){
+          html += `<tr class="gap-row" aria-hidden="true"><td colspan="14"></td></tr>`;
+        }
+      });
+      bodyEl.innerHTML = html;
+
+      const grand = computeGrand(visible);
+      const negPay = grand.pay < -0.004;
+      footEl.innerHTML = `<tr class="grand-row">
+        <td colspan="7" class="grand-label">
+          <div class="grand-label-inner">
+            <div><span class="grand-kicker">TOTAL</span><span class="grand-title">本期合计</span><span class="grand-meta">${visible.length} 位顾问 · ${grand.rowCount} 笔入职</span></div>
+            <span class="grand-code">GRAND TOTAL</span>
+          </div>
+        </td>
+        <td class="grand-num"><span class="cur">$</span><span class="val" data-cell="grand-total">${fmt(grand.total)}</span></td>
+        <td class="grand-empty" aria-hidden="true">—</td>
+        <td class="grand-num"><span class="cur">$</span><span class="val" data-cell="grand-usd">${fmt(grand.usd)}</span></td>
+        <td class="grand-empty" aria-hidden="true">—</td>
+        <td class="grand-num"><span class="cur">¥</span><span class="val" data-cell="grand-rmb">${fmt(grand.rmb)}</span></td>
+        <td class="grand-num"><span class="cur">¥</span><span class="val" data-cell="grand-cost">${fmt(grand.cost)}</span></td>
+        <td class="grand-payable"><span class="gp-label">应发合计</span><span class="gp-line"><span class="cur" id="gpCur">${negPay?"-¥":"¥"}</span><span class="val" id="gpVal" data-cell="grand-pay">${fmt(grand.pay)}</span></span></td>
+      </tr>`;
+    }
+
+    updateHeroAndCount();
+  }
+
+  function updateHeroAndCount(){
+    const visible = visibleGroups();
+    if(visible.length === 0){
+      heroCur.textContent = "¥";
+      heroTotal.textContent = "0.00";
+      const noneSelected = state.selected.size === 0;
+      heroSub.textContent = noneSelected ? "未选择顾问 · 暂无结算记录" : "所选日期区间 · 暂无结算记录";
+      countPill.textContent = noneSelected ? "未选择顾问" : "0 位顾问 · 0 笔入职";
+      return;
+    }
+    const grand = computeGrand(visible);
+    const neg = grand.pay < -0.004;
+    heroCur.textContent = neg ? "-¥" : "¥";
+    heroTotal.textContent = fmt(grand.pay);
+    heroSub.textContent = `${visible.length} 位顾问 · ${grand.rowCount} 笔入职 · 已扣减员工成本 ¥${fmt(grand.cost)}`;
+    countPill.textContent = `${visible.length} 位顾问 · ${grand.rowCount} 笔入职`;
+  }
+
+  function setCell(key, value){
+    const el = document.querySelector(`[data-cell="${key}"]`);
+    if(el) el.textContent = fmt(value);
+  }
+
+  function recalcLive(){
+    const visible = visibleGroups();
+    if(visible.length === 0){ updateHeroAndCount(); return; }
+
+    visible.forEach(({ g, rows }) => {
+      const c = calcGroup(g, rows);
+      rows.forEach((r, i) => {
+        const idx = g.rows.indexOf(r);
+        setCell(`amount-${g.id}-${idx}`, c.amounts[i]);
+      });
+      setCell(`total-${g.id}`, c.total);
+      setCell(`usd-${g.id}`, c.usd);
+      setCell(`rmb-${g.id}`, c.rmb);
+
+      const payCell = document.querySelector(`.payable-cell[data-pay-cell="${g.id}"]`);
+      if(payCell){
+        const neg = c.pay < -0.004;
+        payCell.classList.toggle("neg", neg);
+        const curEl = payCell.querySelector(".cur");
+        if(curEl) curEl.textContent = neg ? "-¥" : "¥";
+        setCell(`pay-${g.id}`, c.pay);
+      }
+    });
+
+    const grand = computeGrand(visible);
+    setCell("grand-total", grand.total);
+    setCell("grand-usd", grand.usd);
+    setCell("grand-rmb", grand.rmb);
+    setCell("grand-cost", grand.cost);
+    const gpCur = $("#gpCur"), gpVal = $("#gpVal");
+    if(gpCur && gpVal){
+      const neg = grand.pay < -0.004;
+      gpCur.textContent = neg ? "-¥" : "¥";
+      gpVal.textContent = fmt(grand.pay);
+    }
+    updateHeroAndCount();
+  }
+
+  /* ============ Filter UI ============ */
+  /* ---- date range calendar ---- */
+  const pad2 = n => String(n).padStart(2,"0");
+  const ymd = (y,m,d) => `${y}-${pad2(m+1)}-${pad2(d)}`;
+  const parseYmd = s => s.split("-").map(Number);
+  const monthOf = s => { const [y,m] = parseYmd(s); return { y, m:m-1 }; };
+  const addMonth = (y,m,delta) => {
+    const t = y*12 + m + delta;
+    return { y:Math.floor(t/12), m:((t%12)+12)%12 };
+  };
+  const daySerial = s => { const [y,m,d] = parseYmd(s); return Date.UTC(y,m-1,d)/86400000; };
+  const diffDays = (a,b) => Math.round(daySerial(b) - daySerial(a));
+
+  function calGridHTML(y, m){
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // 周一为一周起点
+    const total = new Date(y, m+1, 0).getDate();
+    let cells = "";
+    for(let i=0;i<42;i++){
+      const d = i - lead + 1;
+      if(d < 1 || d > total){ cells += `<span class="cal-cell blank" aria-hidden="true"></span>`; continue; }
+      const date = ymd(y,m,d);
+      cells += `<button type="button" class="cal-cell${DATA_DATES.has(date)?" has-data":""}${date===TODAY?" is-today":""}" data-date="${date}" aria-label="${y}年${m+1}月${d}日">${d}</button>`;
+    }
+    return `<div class="cal-grid">
+      <div class="cal-week">${["一","二","三","四","五","六","日"].map(w=>`<span>${w}</span>`).join("")}</div>
+      <div class="cal-days">${cells}</div>
+    </div>`;
+  }
+
+  function renderRangePop(){
+    const months = [calView, addMonth(calView.y, calView.m, 1)];
+    rangePop.innerHTML = `
+      <div class="range-top">
+        <span class="pop-title">入职日期</span>
+        <div class="range-presets" role="group" aria-label="快捷区间">
+          <button type="button" data-preset="thisMonth">本月</button>
+          <button type="button" data-preset="lastMonth">上月</button>
+          <button type="button" data-preset="last7">近 7 天</button>
+        </div>
+      </div>
+      <div class="cal-head">
+        <button type="button" class="cal-nav" data-nav="-1" aria-label="上个月"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.8 3.2 5 7l3.8 3.8"/></svg></button>
+        <div class="cal-titles">${months.map(mo=>`<span class="cal-title">${mo.y}年${mo.m+1}月</span>`).join("")}</div>
+        <button type="button" class="cal-nav" data-nav="1" aria-label="下个月"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.2 9 7l-3.8 3.8"/></svg></button>
+      </div>
+      <div class="cal-body">${months.map(mo=>calGridHTML(mo.y, mo.m)).join("")}</div>
+      <div class="range-foot">
+        <div class="range-read">
+          <span class="rd-tag">开始</span><b id="rdStart"></b>
+          <span class="rd-arrow">→</span>
+          <span class="rd-tag">结束</span><b id="rdEnd"></b>
+          <span class="rd-days" id="rdDays"></span>
+        </div>
+        <button type="button" class="range-done" data-act="done">完成</button>
+      </div>`;
+    paintRange();
+  }
+
+  /* 只切换单元格类名，鼠标扫过时不做整块重建 */
+  function paintRange(){
+    let rs, re, preview = false;
+    if(pendingStart){
+      const other = hoverDate || pendingStart;
+      rs = other < pendingStart ? other : pendingStart;
+      re = other < pendingStart ? pendingStart : other;
+      preview = other !== pendingStart;
+    } else {
+      rs = state.draftRange.start;
+      re = state.draftRange.end;
+    }
+    $$(".cal-cell[data-date]", rangePop).forEach(cell=>{
+      const d = cell.dataset.date;
+      const inR = d > rs && d < re;
+      cell.classList.toggle("in-range", inR);
+      cell.classList.toggle("is-preview", preview && d >= rs && d <= re);
+      cell.classList.remove("is-start","is-end");
+      if(!preview){
+        cell.classList.toggle("is-start", d === rs);
+        cell.classList.toggle("is-end", d === re);
+      }
+    });
+    const s = $("#rdStart", rangePop), e = $("#rdEnd", rangePop), days = $("#rdDays", rangePop);
+    if(!s || !e) return;
+    if(preview){
+      s.textContent = rs; s.classList.remove("pending");
+      e.textContent = re; e.classList.remove("pending");
+      days.textContent = "";
+    } else if(pendingStart){
+      s.textContent = pendingStart; s.classList.remove("pending");
+      e.textContent = "选择结束日期"; e.classList.add("pending");
+      days.textContent = "";
+    } else {
+      s.textContent = rs; s.classList.remove("pending");
+      e.textContent = re; e.classList.remove("pending");
+      days.textContent = `共 ${diffDays(rs, re) + 1} 天`;
+    }
+  }
+
+  function openRangePop(){
+    calView = monthOf(state.draftRange.start);
+    pendingStart = null;
+    hoverDate = null;
+    renderRangePop();
+    syncFilterUI();
+  }
+
+  function renderPeoplePopover(){
+    const allSelected = state.draftSelected.size === state.groups.length;
+    peoplePop.innerHTML = `<div class="pop-head"><span class="pop-title">人员名单</span><button class="pop-link" type="button" id="selectAllLink">${allSelected?"清空":"全选"}</button></div>` +
+      state.groups.map(g=>{
+        const checked = state.draftSelected.has(g.id);
+        const rows = rowsInRange(g, state.range);
+        const payText = rows.length ? "¥" + fmt(calcGroup(g, rows).pay) : "—";
+        return `<label class="person-row">
+          <input class="person-cb" type="checkbox" value="${g.id}"${checked?" checked":""}>
+          <span class="cb-ui"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.2 6.3 2.4 2.4 5.2-5.4"/></svg></span>
+          <span class="avatar sm" style="--c:${g.color};--soft:${g.soft}">${g.name.slice(0,1)}</span>
+          <span class="person-info"><span class="person-name">${g.name}</span><span class="person-meta">${g.code} · ${rows.length} 笔入职</span></span>
+          <span class="person-amt">${payText}</span>
+        </label>`;
+      }).join("");
+  }
+
+  function closePopovers(){
+    $$(".field-wrap.open").forEach(el=>el.classList.remove("open"));
+    rangeBtn.setAttribute("aria-expanded","false");
+    peopleBtn.setAttribute("aria-expanded","false");
+    pendingStart = null;
+    hoverDate = null;
+  }
+
+  function isDirty(){
+    return state.draftRange.start !== state.range.start ||
+           state.draftRange.end !== state.range.end ||
+           !sameSet(state.draftSelected, state.selected);
+  }
+
+  function applyStatusUI(){
+    const dirty = isDirty();
+    let mode = statusMode;
+    if(mode !== "updated" && dirty) mode = "dirty";
+    if(mode !== "updated" && !dirty) mode = "idle";
+
+    statusBox.classList.toggle("dirty", mode === "dirty");
+    confirmBtn.classList.toggle("attention", dirty);
+    if(mode === "dirty"){
+      statusTitle.textContent = "筛选条件已变更";
+      statusSub.textContent = "点击确认重新试算";
+    } else if(mode === "updated"){
+      statusTitle.textContent = "试算结果已更新";
+      statusSub.textContent = "刚刚完成试算";
+    } else {
+      statusTitle.textContent = "试算结果已是最新";
+      statusSub.textContent = "数据截至 12-30 16:42";
+    }
+    if(!confirmBtn.classList.contains("confirmed")){
+      confirmLabel.textContent = "确认";
+    }
+  }
+
+  function syncFilterUI(forceStatus){
+    if(forceStatus) statusMode = forceStatus;
+
+    rangeValue.innerHTML = `<span>${state.draftRange.start}</span><span class="range-arrow">→</span><span>${state.draftRange.end}</span>`;
+
+    const n = state.draftSelected.size;
+    peopleValue.textContent = n === state.groups.length ? `全部顾问 · ${n} 人` : (n === 0 ? "未选择顾问" : `已选 ${n} 人`);
+
+    // person rows
+    $$(".person-cb", peoplePop).forEach(cb=>{ cb.checked = state.draftSelected.has(cb.value); });
+    const link = $("#selectAllLink");
+    if(link) link.textContent = state.draftSelected.size === state.groups.length ? "清空" : "全选";
+
+    if(state.draftRange.start === state.range.start &&
+       state.draftRange.end === state.range.end &&
+       sameSet(state.draftSelected, state.selected)){
+      if(statusMode === "dirty") statusMode = "idle";
+    }
+    applyStatusUI();
+  }
+
+  function flashConfirm(){
+    confirmBtn.classList.add("confirmed");
+    confirmLabel.textContent = "已确认";
+    if(confirmTimer) clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(()=>{
+      confirmBtn.classList.remove("confirmed");
+      if(!isDirty()) statusMode = "idle";
+      syncFilterUI();
+    }, 1100);
+  }
+
+  function confirmApply(){
+    if(confirmTimer){ clearTimeout(confirmTimer); confirmTimer = null; }
+    state.range = { ...state.draftRange };
+    state.selected = new Set(state.draftSelected);
+    closePopovers();
+    renderTable();
+    statusMode = "updated";
+    syncFilterUI("updated");
+    flashConfirm();
+  }
+
+  /* ============ Events ============ */
+  rangeBtn.addEventListener("click", ()=>{
+    const willOpen = !rangeField.classList.contains("open");
+    closePopovers();
+    if(willOpen){
+      openRangePop();
+      rangeField.classList.add("open");
+      rangeBtn.setAttribute("aria-expanded","true");
+    }
+  });
+
+  rangePop.addEventListener("click", e=>{
+    const nav = e.target.closest(".cal-nav");
+    if(nav){
+      calView = addMonth(calView.y, calView.m, Number(nav.dataset.nav));
+      pendingStart = null;
+      hoverDate = null;
+      renderRangePop();
+      return;
+    }
+    const preset = e.target.closest("[data-preset]");
+    if(preset){
+      const p = RANGE_PRESETS[preset.dataset.preset];
+      if(!p) return;
+      state.draftRange = { ...p };
+      calView = monthOf(p.start);
+      pendingStart = null;
+      hoverDate = null;
+      statusMode = "idle";
+      renderRangePop();
+      syncFilterUI();
+      return;
+    }
+    if(e.target.closest("[data-act='done']")){
+      closePopovers();
+      return;
+    }
+    const cell = e.target.closest(".cal-cell[data-date]");
+    if(!cell) return;
+    const date = cell.dataset.date;
+    if(!pendingStart){
+      pendingStart = date;
+      hoverDate = null;
+      paintRange();
+      return;
+    }
+    let a = pendingStart, b = date;
+    if(b < a){ const t = a; a = b; b = t; }
+    state.draftRange = { start:a, end:b };
+    pendingStart = null;
+    hoverDate = null;
+    statusMode = "idle";
+    renderRangePop();
+    syncFilterUI();
+  });
+
+  rangePop.addEventListener("mouseover", e=>{
+    if(!pendingStart) return;
+    const cell = e.target.closest(".cal-cell[data-date]");
+    if(!cell){
+      if(hoverDate){ hoverDate = null; paintRange(); }
+      return;
+    }
+    if(hoverDate === cell.dataset.date) return;
+    hoverDate = cell.dataset.date;
+    paintRange();
+  });
+  rangePop.addEventListener("mouseleave", ()=>{
+    if(!pendingStart || !hoverDate) return;
+    hoverDate = null;
+    paintRange();
+  });
+
+  peopleBtn.addEventListener("click", ()=>{
+    const willOpen = !peopleField.classList.contains("open");
+    closePopovers();
+    if(willOpen){
+      renderPeoplePopover();
+      syncFilterUI();
+      peopleField.classList.add("open");
+      peopleBtn.setAttribute("aria-expanded","true");
+    }
+  });
+
+  peoplePop.addEventListener("change", e=>{
+    const cb = e.target.closest(".person-cb");
+    if(!cb) return;
+    if(cb.checked) state.draftSelected.add(cb.value);
+    else state.draftSelected.delete(cb.value);
+    statusMode = "idle";
+    syncFilterUI();
+  });
+
+  peoplePop.addEventListener("click", e=>{
+    const link = e.target.closest("#selectAllLink");
+    if(!link) return;
+    if(state.draftSelected.size === state.groups.length){
+      state.draftSelected.clear();
+    } else {
+      state.draftSelected = new Set(state.groups.map(g=>g.id));
+    }
+    statusMode = "idle";
+    syncFilterUI();
+  });
+
+  document.addEventListener("pointerdown", e=>{
+    if(e.target.closest(".field-wrap")) return;
+    closePopovers();
+  });
+  document.addEventListener("keydown", e=>{
+    if(e.key === "Escape") closePopovers();
+  });
+
+  confirmBtn.addEventListener("click", confirmApply);
+
+  // inline summary inputs & rate selects
+  bodyEl.addEventListener("change", e=>{
+    const sel = e.target.closest(".rate-select");
+    if(!sel) return;
+    const g = getGroup(sel.dataset.gid);
+    if(!g) return;
+    g.rows[Number(sel.dataset.idx)].rate = Number(sel.value);
+    recalcLive();
+  });
+
+  bodyEl.addEventListener("input", e=>{
+    const inp = e.target.closest(".summary-input");
+    if(!inp) return;
+    const g = getGroup(inp.dataset.gid);
+    if(!g) return;
+    const field = inp.dataset.field;
+    let value = parseFloat(inp.value.replace(/,/g,"").trim());
+    if(!isFinite(value)) value = 0;
+    if(field === "split") value = Math.max(0, Math.min(100, value));
+    if(field === "fx") value = Math.max(0, value);
+    if(field === "cost") value = Math.max(0, value);
+    g[field] = value;
+    recalcLive();
+  });
+
+  bodyEl.addEventListener("focusout", e=>{
+    const inp = e.target.closest(".summary-input");
+    if(!inp) return;
+    const g = getGroup(inp.dataset.gid);
+    if(!g) return;
+    const field = inp.dataset.field;
+    if(field === "split"){
+      g.split = Math.max(0, Math.min(100, Number(g.split) || 0));
+      inp.value = trimNum(g.split);
+    } else if(field === "fx"){
+      g.fx = Math.max(0, Number(g.fx) || 0);
+      inp.value = trimNum(g.fx);
+    } else if(field === "cost"){
+      g.cost = Math.max(0, Number(g.cost) || 0);
+      inp.value = fmtInput(g.cost);
+    }
+    recalcLive();
+  });
+
+  bodyEl.addEventListener("click", e=>{
+    const btn = e.target.closest("[data-empty-action]");
+    if(!btn) return;
+    state.draftRange = { ...DEFAULT_RANGE };
+    state.draftSelected = new Set(state.groups.map(g=>g.id));
+    confirmApply();
+  });
+
+  /* ============ Export CSV ============ */
+  function csvCell(v){
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+  }
+
+  function exportCsv(){
+    const visible = visibleGroups();
+    if(visible.length === 0){
+      showToast("当前没有可导出的明细");
+      return;
+    }
+    const header = ["sourcer","client","candidate","onBoardDate","GP","业绩占比","amount","total amount","分成比率","美金提成","汇率","人民币提成","员工成本","应发提成"];
+    const lines = [header.map(csvCell).join(",")];
+    visible.forEach(({ g, rows })=>{
+      const c = calcGroup(g, rows);
+      rows.forEach((r,i)=>{
+        lines.push([g.name, r.client, r.candidate, r.date, round2(r.gp), r.rate + "%", round2(c.amounts[i]), "", "", "", "", "", "", ""].map(csvCell).join(","));
+      });
+      lines.push(["", "小计", `${g.name} · ${rows.length} 笔入职`, "", "", "", "", round2(c.total), g.split + "%", round2(c.usd), g.fx, round2(c.rmb), round2(g.cost), round2(c.pay)].map(csvCell).join(","));
+    });
+    const grand = computeGrand(visible);
+    lines.push(["", "本期合计", `${visible.length} 位顾问 · ${grand.rowCount} 笔入职`, "", "", "", "", round2(grand.total), "", round2(grand.usd), "", round2(grand.rmb), round2(grand.cost), round2(grand.pay)].map(csvCell).join(","));
+
+    const fname = `提成结算_${state.range.start}_${state.range.end}.csv`;
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type:"text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1200);
+    showToast(`已导出 ${fname}`);
+  }
+
+  function showToast(msg){
+    toastText.textContent = msg;
+    toast.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>toast.classList.remove("show"), 2000);
+  }
+  $("#exportBtn").addEventListener("click", exportCsv);
+
+  /* ============ Fit-to-viewport preview ============ */
+  function fitStage(){
+    const vw = document.documentElement.clientWidth || 1440;
+    const scale = Math.min(1, vw / 1440);
+    stage.style.transform = `scale(${scale})`;
+    viewport.style.height = Math.ceil(stage.offsetHeight * scale) + "px";
+    viewport.style.overflow = "hidden";
+    stage.dataset.vw = String(vw);
+    stage.dataset.h = String(stage.offsetHeight);
+    stage.dataset.w = String(stage.offsetWidth);
+  }
+  window.addEventListener("resize", fitStage);
+  if(typeof ResizeObserver !== "undefined"){
+    new ResizeObserver(()=>fitStage()).observe(document.documentElement);
+  }
+
+  /* ============ Init ============ */
+  renderTable();
+  syncFilterUI("idle");
+  fitStage();
+  requestAnimationFrame(fitStage);
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(fitStage); }
+})();
+</script>
+</body>
+</html>

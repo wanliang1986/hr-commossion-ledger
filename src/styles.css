@@ -1,0 +1,213 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+}
+
+.app-layout {
+  min-height: 100vh;
+}
+
+/* ---------- 侧栏 ---------- */
+.app-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sider-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  margin: 4px 16px 8px;
+  overflow: hidden;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sider-logo-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #1677ff;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.sider-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 14px 20px;
+  overflow: hidden;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.sider-user small {
+  display: block;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 12px;
+}
+
+/* ---------- 顶栏与内容 ---------- */
+.app-header.ant-layout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 20px;
+  line-height: normal;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+}
+.app-content {
+  padding: 20px;
+}
+
+/* 窄屏侧栏收起为零宽时，把 antd 自带的展开按钮放进顶栏左侧，避免压住面包屑 */
+.app-sider .ant-layout-sider-zero-width-trigger {
+  top: 12px;
+}
+.app-sider.ant-layout-sider-zero-width + .ant-layout .app-header {
+  padding-inline-start: 56px;
+}
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+/* ---------- 筛选条 ---------- */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.filter-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---------- 下拉选项 ---------- */
+.person-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.people-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* ---------- 表格 ---------- */
+.ledger .ant-table-thead > tr:first-child > th {
+  text-align: left;
+}
+.ledger .ant-table-thead > tr > th {
+  white-space: nowrap;
+}
+.ledger .ant-table-tbody > tr > td {
+  white-space: nowrap;
+}
+/* 合计行在 tfoot 里，不继承 tbody td 的 nowrap，需单独指定，避免大金额折行 */
+.ledger .ant-table-summary > tr > td {
+  white-space: nowrap;
+}
+.ledger .summary-row > td {
+  background: #fafafa;
+}
+.ledger .zone-blank {
+  text-align: center;
+}
+.ledger .grand-row > td {
+  background: #fafafa;
+  font-weight: 500;
+}
+.ledger .cell-ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sourcer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sourcer-text {
+  flex: 1;
+  min-width: 0;
+}
+.sourcer-name {
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.money {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 上传 Excel ---------- */
+.upload-card {
+  margin-top: 16px;
+}
+.upload-card .ant-upload-drag {
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: #fafafa;
+}
+.upload-card .ant-upload-drag:hover {
+  background: #f0f7ff;
+}
+.upload-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: #fafafa;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* ---------- 公式栏 ---------- */
+.formula-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 10px 16px;
+  background: #fafafa;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* ---------- 空状态 ---------- */
+.empty-wrap {
+  padding: 32px 0;
+}
