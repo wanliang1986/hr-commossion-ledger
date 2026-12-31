@@ -60,7 +60,8 @@ export default function App() {
   const { token } = theme.useToken();
 
   /* 数据源：上传的 Excel。未上传时为空，页面显示上传引导
-     groups = sourcer 维度实体（含各自的分成比率 / 汇率 / 员工成本）；leaders = 团队 leader 维度实体（同样各自一套结算字段） */
+     groups = sourcer 维度实体（含各自的分成比率 / 汇率 / 员工成本）；leaders = 团队 leader 维度实体（只有身份）
+     两个维度里结算参数都落在 sourcer 上：按团队 leader 统计时，每位 sourcer 各算各的，团队行只做合计 */
   const [groups, setGroups] = useState([]);
   const [leaders, setLeaders] = useState([]);
   const [meta, setMeta] = useState(null); // { fileName, validRows, skipped, dateMin, dateMax, loadedAt, ... }
@@ -158,16 +159,14 @@ export default function App() {
     );
   }, []);
 
-  /* 结算字段：按实体 id 写回所在维度（g* 写 groups，L* 写 leaders），两个维度各自保留自己的值 */
+  /* 结算字段全部落在 sourcer 实体上：无论当前是人员维度还是团队 leader 维度，编辑的都写回 groups 里对应的 sourcer，
+     两个维度看到的是同一套参数（团队行本身不可编辑，只做合计） */
   const handleSummaryChange = useCallback((id, field, raw) => {
     let value = Number(raw);
     if (!isFinite(value)) value = 0;
     if (field === "split") value = Math.max(0, Math.min(100, value));
     else value = Math.max(0, value);
-    const patch = (list) =>
-      list.some((x) => x.id === id) ? list.map((x) => (x.id === id ? { ...x, [field]: value } : x)) : list;
-    setGroups(patch);
-    setLeaders(patch);
+    setGroups((prev) => (prev.some((x) => x.id === id) ? prev.map((x) => (x.id === id ? { ...x, [field]: value } : x)) : prev));
   }, []);
 
   const apply = (nextRange, nextSelected, nextDim = draftDim) => {
@@ -283,7 +282,7 @@ export default function App() {
               顾问提成结算
             </Title>
             <Text type="secondary">
-              上传入职明细 Excel 后，按入职日期区间与统计维度筛选；一位 sourcer 可含多笔入职，右侧结算字段按所选维度（人员 / 团队 leader）汇总为一行。
+              上传入职明细 Excel 后，按入职日期区间与统计维度筛选；一位 sourcer 可含多笔入职。按人员统计时每位 sourcer 一行结算；按团队 leader 统计时右侧每位 sourcer 仍各算各的，团队行只汇总 total amount / 美金提成 / 人民币提成 / 员工成本 / 应发提成。
             </Text>
           </div>
 

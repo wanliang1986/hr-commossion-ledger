@@ -240,18 +240,11 @@ export async function parseLedgerWorkbook(buffer) {
     };
   });
 
-  // leader 维度实体：只含身份与各自的结算字段，行数据由 buildLeaderGroups 从 sourcer 组里实时汇总
+  // leader 维度实体：只含身份，行数据由 buildLeaderGroups 从 sourcer 组里实时汇总；
+  // 结算参数（分成比率 / 汇率 / 员工成本）属于 sourcer，leader 维度里每位 sourcer 各算各的，leader 本身不存这些字段
   const leaders = leaderOrder.map((name, i) => {
     const pal = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
-    return {
-      id: `L${i + 1}`,
-      name,
-      color: pal.color,
-      soft: pal.soft,
-      split: DEFAULT_SPLIT,
-      fx: DEFAULT_FX,
-      cost: DEFAULT_COST,
-    };
+    return { id: `L${i + 1}`, name, color: pal.color, soft: pal.soft };
   });
 
   return {
