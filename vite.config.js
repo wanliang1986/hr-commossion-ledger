@@ -8,5 +8,5 @@ export default defineConfig({
   // xlsx 只在点击上传时才动态 import；必须显式预构建，否则 dev 下首次点击会触发运行时预构建，
   // 依赖哈希在页面加载后发生变化，直接导致动态 import 失败（Failed to fetch dynamically imported module）
   optimizeDeps: { include: ["xlsx"] },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: { outDir: "docs", emptyOutDir: true },
 });
