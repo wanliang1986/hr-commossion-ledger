@@ -65,6 +65,7 @@ export function UploadLanding({ onPick, parsing }) {
             可选列
           </Text>
           <Tag style={{ marginInlineEnd: 0 }}>业绩占比</Tag>
+          <Tag style={{ marginInlineEnd: 0 }}>leader（团队 leader）</Tag>
           <Text type="secondary" style={{ fontSize: 12 }}>
             其余列忽略
           </Text>

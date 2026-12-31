@@ -7,8 +7,18 @@ const { Text } = Typography;
 
 const money = (cur, value) => `${cur}${fmt(value)}`;
 
+/** 15 列定宽合计 = SCROLL_X；widths 顺序：分组列、另一维度列、client、candidate、onBoardDate、GP、业绩占比、amount、total amount、分成比率、美金提成、汇率、人民币提成、员工成本、应发提成 */
+const COL_WIDTHS = [108, 80, 59, 76, 96, 79, 76, 79, 95, 68, 79, 56, 86, 80, 89];
+const SCROLL_X = COL_WIDTHS.reduce((a, b) => a + b, 0);
+
+/**
+ * 提成明细表。
+ * dimension = "person"：第一列（合并）是 sourcer，第二列是每条记录的团队 leader，右侧按 sourcer 小计结算；
+ * dimension = "leader"：第一列（合并）是团队 leader，第二列是该记录的 sourcer，右侧按 team leader 小计结算。
+ */
 export default function LedgerTable({
   visible,
+  dimension = "person",
   appliedSelected,
   appliedRange,
   onRateChange,
@@ -16,6 +26,7 @@ export default function LedgerTable({
   onReset,
 }) {
   const { token } = theme.useToken();
+  const isLeader = dimension === "leader";
   const grand = useMemo(() => computeGrand(visible), [visible]);
 
   const dataSource = useMemo(() => {
@@ -29,12 +40,20 @@ export default function LedgerTable({
           g,
           r,
           i,
-          idx: g.rows.indexOf(r),
           n: rows.length,
+          sid: r.sid || g.id, // 源 sourcer 组 id（改业绩占比时定位回 groups）
+          idx: r.sidx, // 该行在源 sourcer 组 rows 里的下标
           amount: c.amounts[i],
         });
       });
-      list.push({ key: `${g.id}-s`, type: "summary", g, n: rows.length, c });
+      list.push({
+        key: `${g.id}-s`,
+        type: "summary",
+        g,
+        n: rows.length,
+        sourcers: new Set(rows.map((r) => r.sid || g.id)).size,
+        c,
+      });
     });
     return list;
   }, [visible]);
@@ -42,6 +61,7 @@ export default function LedgerTable({
   const columns = useMemo(() => {
     const detailOnly = () => (rec) => (rec.type === "detail" ? {} : { colSpan: 0 });
     const summaryOnly = (cls) => (rec) => (rec.type === "summary" ? { className: cls } : { colSpan: 0 });
+    const w = (i) => COL_WIDTHS[i];
 
     return [
       {
@@ -56,15 +76,15 @@ export default function LedgerTable({
         key: "band-detail",
         children: [
           {
-            title: "sourcer",
-            key: "sourcer",
-            width: 112,
+            title: isLeader ? "团队leader" : "sourcer",
+            key: "entity",
+            width: w(0),
             onCell: (rec) => {
               if (rec.type === "detail") {
                 if (rec.i === 0) return { rowSpan: rec.n };
                 return { rowSpan: 0 };
               }
-              return { colSpan: 7 };
+              return { colSpan: 8 };
             },
             render: (_, rec) => {
               if (rec.type === "detail" && rec.i === 0) {
@@ -93,7 +113,7 @@ export default function LedgerTable({
                     <Tag style={{ marginInlineEnd: 0 }}>小计</Tag>
                     <Text strong>{rec.n} 笔入职汇总</Text>
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      统一计入右侧结算
+                      {isLeader ? `含 ${rec.sourcers} 位 sourcer · 统一计入右侧结算` : "统一计入右侧结算"}
                     </Text>
                   </Space>
                 );
@@ -102,9 +122,24 @@ export default function LedgerTable({
             },
           },
           {
+            title: isLeader ? "sourcer" : "团队leader",
+            key: "other-dim",
+            width: w(1),
+            onCell: detailOnly(),
+            render: (_, rec) => {
+              if (!rec.r) return null;
+              const v = isLeader ? rec.r.sourcerName : rec.r.leader;
+              return (
+                <span className="cell-ellipsis" title={v}>
+                  {v}
+                </span>
+              );
+            },
+          },
+          {
             title: "client",
             key: "client",
-            width: 87,
+            width: w(2),
             onCell: detailOnly(),
             render: (_, rec) =>
               rec.r ? (
@@ -116,7 +151,7 @@ export default function LedgerTable({
           {
             title: "candidate",
             key: "candidate",
-            width: 87,
+            width: w(3),
             onCell: detailOnly(),
             render: (_, rec) =>
               rec.r ? (
@@ -128,19 +163,19 @@ export default function LedgerTable({
           {
             title: "onBoardDate",
             key: "onBoardDate",
-            width: 98,
+            width: w(4),
             onCell: detailOnly(),
             render: (_, rec) => (rec.r ? rec.r.date : null),
           },
           {
             title: "GP",
             key: "gp",
-            width: 84,
+            width: w(5),
             align: "right",
             onCell: detailOnly(),
             render: (_, rec) =>
               rec.r ? (
-                <span className="money" data-cell={`gp-${rec.g.id}-${rec.idx}`}>
+                <span className="money" data-cell={`gp-${rec.sid}-${rec.idx}`}>
                   {money("$", rec.r.gp)}
                 </span>
               ) : null,
@@ -148,7 +183,7 @@ export default function LedgerTable({
           {
             title: "业绩占比",
             key: "rate",
-            width: 84,
+            width: w(6),
             align: "center",
             onCell: detailOnly(),
             render: (_, rec) => {
@@ -162,7 +197,7 @@ export default function LedgerTable({
                   size="small"
                   value={rec.r.rate}
                   options={rates.map((v) => ({ value: v, label: `${v}%` }))}
-                  onChange={(v) => onRateChange(rec.g.id, rec.idx, v)}
+                  onChange={(v) => onRateChange(rec.sid, rec.idx, v)}
                   popupMatchSelectWidth={72}
                   style={{ width: "100%" }}
                   aria-label={`${rec.r.candidate} 的业绩占比`}
@@ -173,12 +208,12 @@ export default function LedgerTable({
           {
             title: "amount",
             key: "amount",
-            width: 80,
+            width: w(7),
             align: "right",
             onCell: detailOnly(),
             render: (_, rec) =>
               rec.r ? (
-                <span className="money" data-cell={`amount-${rec.g.id}-${rec.idx}`}>
+                <span className="money" data-cell={`amount-${rec.sid}-${rec.idx}`}>
                   {money("$", rec.amount)}
                 </span>
               ) : null,
@@ -190,7 +225,7 @@ export default function LedgerTable({
           <Space size={6}>
             <span>顾问结算</span>
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              每位 sourcer 一行
+              {isLeader ? "每位 team leader 一行" : "每位 sourcer 一行"}
             </Text>
           </Space>
         ),
@@ -199,7 +234,7 @@ export default function LedgerTable({
           {
             title: "total amount",
             key: "total",
-            width: 95,
+            width: w(8),
             align: "right",
             onCell: (rec) => (rec.type === "detail" ? { colSpan: 7, className: "zone-blank" } : {}),
             render: (_, rec) =>
@@ -216,7 +251,7 @@ export default function LedgerTable({
           {
             title: "分成比率",
             key: "split",
-            width: 68,
+            width: w(9),
             align: "center",
             onCell: summaryOnly(),
             render: (_, rec) => {
@@ -240,7 +275,7 @@ export default function LedgerTable({
           {
             title: "美金提成",
             key: "usd",
-            width: 81,
+            width: w(10),
             align: "right",
             onCell: summaryOnly("money"),
             render: (_, rec) =>
@@ -253,7 +288,7 @@ export default function LedgerTable({
           {
             title: "汇率",
             key: "fx",
-            width: 58,
+            width: w(11),
             align: "center",
             onCell: summaryOnly(),
             render: (_, rec) => {
@@ -275,7 +310,7 @@ export default function LedgerTable({
           {
             title: "人民币提成",
             key: "rmb",
-            width: 90,
+            width: w(12),
             align: "right",
             onCell: summaryOnly("money"),
             render: (_, rec) =>
@@ -288,7 +323,7 @@ export default function LedgerTable({
           {
             title: "员工成本",
             key: "cost",
-            width: 86,
+            width: w(13),
             align: "center",
             onCell: summaryOnly(),
             render: (_, rec) => {
@@ -313,7 +348,7 @@ export default function LedgerTable({
           {
             title: "应发提成",
             key: "pay",
-            width: 96,
+            width: w(14),
             align: "right",
             onCell: (rec) => (rec.type === "summary" ? {} : { colSpan: 0 }),
             render: (_, rec) => {
@@ -332,10 +367,12 @@ export default function LedgerTable({
         ],
       },
     ];
-  }, [onRateChange, onSummaryChange]);
+  }, [onRateChange, onSummaryChange, isLeader]);
 
   const noneSelected = appliedSelected.length === 0;
   const spanText = `${appliedRange[0]} 至 ${appliedRange[1]}`;
+  const unitWord = isLeader ? "团队 leader" : "顾问";
+  const allBtnText = isLeader ? "选择全部 team leader 并确认" : "选择全部顾问并确认";
 
   const emptyNode = (
     <div className="empty-wrap">
@@ -343,17 +380,17 @@ export default function LedgerTable({
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
           <div>
-            <div>{noneSelected ? "尚未选择顾问" : "所选日期区间暂无入职记录"}</div>
+            <div>{noneSelected ? `尚未选择${unitWord}` : "所选日期区间暂无入职记录"}</div>
             <Text type="secondary" style={{ fontSize: 13 }}>
               {noneSelected
-                ? "在人员名单中至少勾选一位顾问，再点击「确认」重新试算。"
+                ? `在${isLeader ? "团队 leader 列表" : "人员名单"}中至少勾选一位${unitWord}，再点击「确认」重新试算。`
                 : `${spanText} 之间没有可结算的入职记录，调整开始或结束日期后再试。`}
             </Text>
           </div>
         }
       >
         <Button type="primary" onClick={onReset}>
-          {noneSelected ? "选择全部顾问并确认" : "恢复默认区间并确认"}
+          {noneSelected ? allBtnText : "恢复默认区间并确认"}
         </Button>
       </Empty>
     </div>
@@ -365,11 +402,11 @@ export default function LedgerTable({
     return (
       <Table.Summary>
         <Table.Summary.Row className="grand-row">
-          <Table.Summary.Cell index={0} colSpan={7}>
+          <Table.Summary.Cell index={0} colSpan={8}>
             <Space size={8}>
               <Text strong>本期合计</Text>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                {visible.length} 位顾问 · {grand.rowCount} 笔入职
+                {visible.length} {isLeader ? "位 team leader" : "位顾问"} · {grand.rowCount} 笔入职
               </Text>
             </Space>
           </Table.Summary.Cell>
@@ -422,7 +459,7 @@ export default function LedgerTable({
       pagination={false}
       size="middle"
       tableLayout="fixed"
-      scroll={{ x: 1206 }}
+      scroll={{ x: SCROLL_X }}
       locale={{ emptyText: emptyNode }}
       rowClassName={(rec) => (rec.type === "summary" ? "summary-row" : "detail-row")}
       summary={summaryRender}

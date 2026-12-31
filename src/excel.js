@@ -32,14 +32,18 @@ function loadXlsx() {
 
 /**
  * Excel → 结算数据。
- * 真实表头（test.xls）：序号 | Client | Name | GP | 业绩占比 | Soucer | On Board Date | 保证期 | 预到账时间
- *  - sourcer 列兼容 Soucer 拼写，client / name / onBoardDate / GP / 业绩占比 大小写与空格不敏感
+ * 真实表头（test.xls）：序号 | Client | Name | GP | 业绩占比 | Soucer | On Board Date | leader | 保证期 | 预到账时间
+ *  - sourcer 列兼容 Soucer 拼写，client / name / onBoardDate / GP / 业绩占比 / leader 大小写与空格不敏感
  *  - candidate 取 Name 列；业绩占比 0.35 → 35%；onBoardDate 支持 Excel 序列号与常见日期字符串
+ *  - leader 按「每条入职记录」归属（同一 sourcer 的记录可以分属不同 leader），列缺失时归入「未指定」
  *  - 列缺失、行缺关键字段时给出明确中文报错，不静默丢数据
  */
 
+const UNASSIGNED_LEADER = "未指定";
+
 const HEADER_ALIASES = {
   sourcer: ["sourcer", "soucer", "source", "顾问", "寻访顾问"],
+  leader: ["leader", "团队leader", "teamleader", "teamlead", "团队负责人", "leader姓名", "组长"],
   client: ["client", "客户", "客户名称"],
   candidate: ["name", "candidate", "候选人", "姓名"],
   onBoardDate: ["onboarddate", "onboard", "入职日期", "入职时间"],
@@ -149,7 +153,7 @@ function findHeader(rows) {
 
 /**
  * 解析 Excel 文件（ArrayBuffer / Uint8Array）。
- * @returns {{ groups: Array, meta: { sheetName, headerRow, totalRows, validRows, skipped, dateMin, dateMax } }}
+ * @returns {{ groups: Array, leaders: Array, meta: { sheetName, headerRow, totalRows, validRows, skipped, dateMin, dateMax, lacksLeader } }}
  */
 export async function parseLedgerWorkbook(buffer) {
   const XLSX = await loadXlsx();
@@ -176,13 +180,15 @@ export async function parseLedgerWorkbook(buffer) {
   const needText = "sourcer / client / name / onBoardDate / GP";
   if (!chosen) {
     if (fallback) {
-      throw new Error(`表头缺少列：${fallback.missing.join("、")}（需要 ${needText}，可选 业绩占比）`);
+      throw new Error(`表头缺少列：${fallback.missing.join("、")}（需要 ${needText}，可选 业绩占比、leader）`);
     }
-    throw new Error(`没有找到有效的工作表或表头（需要 ${needText}，可选 业绩占比）`);
+    throw new Error(`没有找到有效的工作表或表头（需要 ${needText}，可选 业绩占比、leader）`);
   }
 
   const { sheetName, rows, col, headerRow } = chosen;
   const buckets = new Map();
+  const leaderOrder = [];
+  const lacksLeader = col.leader === undefined;
   let totalRows = 0;
   let skipped = 0;
   let dateMin = null;
@@ -196,6 +202,7 @@ export async function parseLedgerWorkbook(buffer) {
     totalRows++;
 
     const sourcer = String(pick("sourcer") ?? "").trim().replace(/\s+/g, " ");
+    const leader = String(pick("leader") ?? "").trim().replace(/\s+/g, " ") || UNASSIGNED_LEADER;
     const client = String(pick("client") ?? "").trim().replace(/\s+/g, " ");
     const candidate = String(pick("candidate") ?? "").trim().replace(/\s+/g, " ");
     const date = toIsoDate(pick("onBoardDate"), XLSX);
@@ -207,7 +214,8 @@ export async function parseLedgerWorkbook(buffer) {
     const rate = toRate(pick("rate")) ?? DEFAULT_RATE;
 
     if (!buckets.has(sourcer)) buckets.set(sourcer, []);
-    buckets.get(sourcer).push({ client: client || "—", candidate: candidate || "—", date, gp, rate });
+    buckets.get(sourcer).push({ client: client || "—", candidate: candidate || "—", date, gp, rate, leader });
+    if (!leaderOrder.includes(leader)) leaderOrder.push(leader);
     if (dateMin === null || date < dateMin) dateMin = date;
     if (dateMax === null || date > dateMax) dateMax = date;
   }
@@ -218,6 +226,8 @@ export async function parseLedgerWorkbook(buffer) {
 
   const groups = [...buckets.entries()].map(([name, list], i) => {
     const pal = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
+    // 同一 sourcer 的入职记录按 onBoardDate 升序展示；sidx 记住它在源数组里的下标，供跨维度改业绩占比时定位
+    const sorted = list.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return {
       id: `g${i + 1}`,
       name,
@@ -226,13 +236,27 @@ export async function parseLedgerWorkbook(buffer) {
       split: DEFAULT_SPLIT,
       fx: DEFAULT_FX,
       cost: DEFAULT_COST,
-      // 同一 sourcer 的入职记录按 onBoardDate 升序展示
-      rows: list.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+      rows: sorted.map((r, idx) => ({ ...r, sidx: idx })),
+    };
+  });
+
+  // leader 维度实体：只含身份与各自的结算字段，行数据由 buildLeaderGroups 从 sourcer 组里实时汇总
+  const leaders = leaderOrder.map((name, i) => {
+    const pal = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
+    return {
+      id: `L${i + 1}`,
+      name,
+      color: pal.color,
+      soft: pal.soft,
+      split: DEFAULT_SPLIT,
+      fx: DEFAULT_FX,
+      cost: DEFAULT_COST,
     };
   });
 
   return {
     groups,
+    leaders,
     meta: {
       sheetName,
       headerRow: headerRow + 1,
@@ -241,6 +265,7 @@ export async function parseLedgerWorkbook(buffer) {
       skipped,
       dateMin,
       dateMax,
+      lacksLeader,
     },
   };
 }
@@ -249,11 +274,11 @@ export async function parseLedgerWorkbook(buffer) {
 export async function downloadTemplate() {
   const XLSX = await loadXlsx();
   const aoa = [
-    ["序号", "Client", "Name", "GP", "业绩占比", "Soucer", "On Board Date", "保证期", "预到账时间"],
-    [1, "示例客户", "张三", 30000, 0.25, "Cris Zeng", "2026-01-15", "3个月", "2026-04-15"],
+    ["序号", "Client", "Name", "GP", "业绩占比", "Soucer", "On Board Date", "leader", "保证期", "预到账时间"],
+    [1, "示例客户", "张三", 30000, 0.25, "Cris Zeng", "2026-01-15", "Lydia Dai", "3个月", "2026-04-15"],
   ];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [{ wch: 6 }, { wch: 22 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 15 }, { wch: 10 }, { wch: 14 }];
+  ws["!cols"] = [{ wch: 6 }, { wch: 22 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 15 }, { wch: 12 }, { wch: 10 }, { wch: 14 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
   XLSX.writeFile(wb, "提成结算_上传模板.xlsx");

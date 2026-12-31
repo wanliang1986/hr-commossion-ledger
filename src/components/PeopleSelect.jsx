@@ -3,14 +3,25 @@ import { Avatar, Button, Checkbox, Select, Typography } from "antd";
 
 const { Text } = Typography;
 
-export default function PeopleSelect({ groups, value, onChange }) {
-  const allSelected = groups.length > 0 && value.length === groups.length;
-  const options = useMemo(() => groups.map((g) => ({ value: g.id, label: g.name })), [groups]);
-  const groupMap = useMemo(() => Object.fromEntries(groups.map((g) => [g.id, g])), [groups]);
+/**
+ * 维度实体多选：按人员维度时列出 sourcer，按团队 leader 维度时列出 leader。
+ * 选项里只保留复选框 + 首字头像 + 姓名（不放笔数/金额等附加信息）。
+ */
+export default function PeopleSelect({
+  entities,
+  value,
+  onChange,
+  label = "人员名单",
+  popupTitle = "人员名单",
+  placeholder = "请选择顾问",
+}) {
+  const allSelected = entities.length > 0 && value.length === entities.length;
+  const options = useMemo(() => entities.map((g) => ({ value: g.id, label: g.name })), [entities]);
+  const entityMap = useMemo(() => Object.fromEntries(entities.map((g) => [g.id, g])), [entities]);
 
   return (
     <div className="filter-item" id="peopleField">
-      <Text type="secondary">人员名单</Text>
+      <Text type="secondary">{label}</Text>
       <Select
         mode="multiple"
         allowClear
@@ -18,12 +29,12 @@ export default function PeopleSelect({ groups, value, onChange }) {
         value={value}
         onChange={onChange}
         options={options}
-        placeholder="请选择顾问"
-        maxTagCount={3}
-        maxTagPlaceholder={(omitted) => `+${omitted.length} 人`}
-        style={{ width: 320 }}
+        placeholder={placeholder}
+        maxTagCount={2}
+        maxTagPlaceholder={(omitted) => `+${omitted.length} 位`}
+        style={{ width: 300 }}
         optionRender={(option) => {
-          const g = groupMap[option.value];
+          const g = entityMap[option.value];
           if (!g) return option.label;
           return (
             <span className="person-option">
@@ -39,12 +50,12 @@ export default function PeopleSelect({ groups, value, onChange }) {
           <>
             <div className="people-pop-head">
               <Text strong style={{ fontSize: 13 }}>
-                人员名单
+                {popupTitle}
               </Text>
               <Button
                 type="link"
                 size="small"
-                onClick={() => onChange(allSelected ? [] : groups.map((g) => g.id))}
+                onClick={() => onChange(allSelected ? [] : entities.map((g) => g.id))}
               >
                 {allSelected ? "清空" : "全选"}
               </Button>
