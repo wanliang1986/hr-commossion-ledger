@@ -15,7 +15,9 @@ export const AVATAR_PALETTE = [
   { color: "#faad14", soft: "#fffbe6" }, // gold
 ];
 
-/* 以下三项 Excel 里没有对应列，上传后按默认值初始化，可在表格右侧逐位顾问修改 */
+/* 以下三项 Excel 里没有对应列，上传后按默认值初始化：
+   - 组级（groups[].split/fx/cost）：按人员维度在 sourcer 小计行修改
+   - 行级（rows[].split/fx/cost）：按团队 leader 维度在每笔入职行上修改，逐行独立、互不影响 */
 export const DEFAULT_SPLIT = 40; // 分成比率 %
 export const DEFAULT_FX = 7.18; // 汇率
 export const DEFAULT_COST = 0; // 员工成本 ¥

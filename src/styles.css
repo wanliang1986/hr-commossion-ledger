@@ -152,10 +152,6 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* team leader 维度里同一 sourcer 多笔入职合并成一格时，姓名 + 「N 笔合计」提示 */
-.sourcer-block {
-  min-width: 0;
-}
 .sourcer {
   display: flex;
   align-items: center;

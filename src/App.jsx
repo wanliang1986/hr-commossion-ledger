@@ -60,8 +60,8 @@ export default function App() {
   const { token } = theme.useToken();
 
   /* 数据源：上传的 Excel。未上传时为空，页面显示上传引导
-     groups = sourcer 维度实体（含各自的分成比率 / 汇率 / 员工成本）；leaders = 团队 leader 维度实体（只有身份）
-     两个维度里结算参数都落在 sourcer 上：按团队 leader 统计时，每位 sourcer 各算各的，团队行只做合计 */
+     groups = sourcer 分组（组上的 split / fx / cost 供按人员维度使用；每行 rows[i] 另带一份 split / fx / cost 供按团队 leader 维度逐行使用）
+     leaders = 团队 leader 维度实体（只有身份），行由 buildLeaderGroups 实时汇总 */
   const [groups, setGroups] = useState([]);
   const [leaders, setLeaders] = useState([]);
   const [meta, setMeta] = useState(null); // { fileName, validRows, skipped, dateMin, dateMax, loadedAt, ... }
@@ -159,14 +159,27 @@ export default function App() {
     );
   }, []);
 
-  /* 结算字段全部落在 sourcer 实体上：无论当前是人员维度还是团队 leader 维度，编辑的都写回 groups 里对应的 sourcer，
-     两个维度看到的是同一套参数（团队行本身不可编辑，只做合计） */
+  /* 按人员维度：结算字段落在 sourcer 实体（groups）上，小计行编辑的就是这里 */
   const handleSummaryChange = useCallback((id, field, raw) => {
     let value = Number(raw);
     if (!isFinite(value)) value = 0;
     if (field === "split") value = Math.max(0, Math.min(100, value));
     else value = Math.max(0, value);
     setGroups((prev) => (prev.some((x) => x.id === id) ? prev.map((x) => (x.id === id ? { ...x, [field]: value } : x)) : prev));
+  }, []);
+
+  /* 按团队 leader 维度：结算字段落在每一笔入职记录（rows[i]）自己身上。
+     只改这一行，同 sourcer 的其它行、其它团队里的同名行都不受影响；也不写回 groups 的组级参数（人员维度不受影响） */
+  const handleRowChange = useCallback((gid, idx, field, raw) => {
+    let value = Number(raw);
+    if (!isFinite(value)) value = 0;
+    if (field === "split") value = Math.max(0, Math.min(100, value));
+    else value = Math.max(0, value);
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id !== gid ? g : { ...g, rows: g.rows.map((r, i) => (i === idx ? { ...r, [field]: value } : r)) }
+      )
+    );
   }, []);
 
   const apply = (nextRange, nextSelected, nextDim = draftDim) => {
@@ -282,7 +295,7 @@ export default function App() {
               顾问提成结算
             </Title>
             <Text type="secondary">
-              上传入职明细 Excel 后，按入职日期区间与统计维度筛选；一位 sourcer 可含多笔入职。按人员统计时每位 sourcer 一行结算；按团队 leader 统计时右侧每位 sourcer 仍各算各的，团队行只汇总 total amount / 美金提成 / 人民币提成 / 员工成本 / 应发提成。
+              上传入职明细 Excel 后，按入职日期区间与统计维度筛选；一位 sourcer 可含多笔入职。按人员统计时每位 sourcer 一行结算；按团队 leader 统计时每笔入职独立结算（分成比率 / 汇率 / 员工成本逐行填写，不合并、互不影响），团队行只汇总 total amount / 美金提成 / 人民币提成 / 员工成本 / 应发提成。
             </Text>
           </div>
 
@@ -409,6 +422,7 @@ export default function App() {
                   appliedRange={appliedRangeStr || ["", ""]}
                   onRateChange={handleRateChange}
                   onSummaryChange={handleSummaryChange}
+                  onRowChange={handleRowChange}
                   onReset={handleReset}
                 />
                 <div className="formula-bar" aria-label="计算口径">

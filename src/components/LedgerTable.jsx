@@ -14,9 +14,9 @@ const SCROLL_X = COL_WIDTHS.reduce((a, b) => a + b, 0);
 /**
  * 提成明细表。
  * dimension = "person"：第一列（合并）是 sourcer，第二列是每条记录的团队 leader，右侧只在 sourcer 小计行结算；
- * dimension = "leader"：第一列（合并）是团队 leader，第二列是该记录的 sourcer，右侧每位 sourcer 各算各的
- *   （同一 sourcer 在本团队有多笔入职时纵向合并成一个结算块，块内合计），团队小计行只汇总
- *   total amount / 美金提成 / 人民币提成 / 员工成本 / 应发提成，分成比率与汇率显示「—」。
+ * dimension = "leader"：第一列（合并）是团队 leader，第二列是该记录的 sourcer，右侧每笔入职按行独立结算
+ *   （行上的分成比率 / 汇率 / 员工成本是这一笔自己的，不按 sourcer 合并、行与行之间互不影响），
+ *   团队小计行只汇总 total amount / 美金提成 / 人民币提成 / 员工成本 / 应发提成，分成比率与汇率显示「—」。
  */
 export default function LedgerTable({
   visible,
@@ -25,6 +25,7 @@ export default function LedgerTable({
   appliedRange,
   onRateChange,
   onSummaryChange,
+  onRowChange,
   onReset,
 }) {
   const { token } = theme.useToken();
@@ -35,51 +36,27 @@ export default function LedgerTable({
     const list = [];
     visible.forEach(({ g, rows }) => {
       const c = calcGroup(g, rows);
-      if (isLeader) {
-        // 行已按 sourcer 连续排列，这里按块展开：块首行带 rowSpan（左侧 sourcer 列与右侧 7 列结算一起合并）
-        let offset = 0;
-        c.blocks.forEach((b) => {
-          const n = b.rows.length;
-          b.rows.forEach((r, j) => {
-            list.push({
-              key: `${g.id}-d-${r.sid}-${r.date}-${offset + j}`,
-              type: "detail",
-              g,
-              r,
-              i: offset + j,
-              n: rows.length,
-              sid: r.sid, // 源 sourcer 组 id（改业绩占比时定位回 groups）
-              idx: r.sidx, // 该行在源 sourcer 组 rows 里的下标
-              amount: b.c.amounts[j],
-              block: { first: j === 0, n, sid: b.sid, sourcer: b.sourcer, c: b.c },
-            });
-          });
-          offset += n;
+      rows.forEach((r, i) => {
+        list.push({
+          key: `${g.id}-d-${r.date}-${i}`,
+          type: "detail",
+          g,
+          r,
+          i,
+          n: rows.length,
+          sid: r.sid || g.id, // 源 sourcer 组 id（改业绩占比 / 结算参数时定位回 groups）
+          idx: r.sidx, // 该行在源 sourcer 组 rows 里的下标
+          amount: isLeader ? c.rows[i].amount : c.amounts[i],
+          settle: isLeader ? c.rows[i] : null, // leader 维度：这一行自己的 usd / rmb / cost / pay
         });
-      } else {
-        rows.forEach((r, i) => {
-          list.push({
-            key: `${g.id}-d-${r.date}-${i}`,
-            type: "detail",
-            g,
-            r,
-            i,
-            n: rows.length,
-            sid: r.sid || g.id, // 源 sourcer 组 id
-            idx: r.sidx,
-            amount: c.amounts[i],
-            block: null,
-          });
-        });
-      }
+      });
       list.push({
         key: `${g.id}-s`,
         type: "summary",
         g,
         n: rows.length,
-        sourcers: c.blocks ? c.blocks.length : 1,
+        sourcers: isLeader ? new Set(rows.map((r) => r.sid)).size : 1,
         c,
-        block: null,
       });
     });
     return list;
@@ -88,22 +65,21 @@ export default function LedgerTable({
   const columns = useMemo(() => {
     const detailOnly = () => (rec) => (rec.type === "detail" ? {} : { colSpan: 0 });
 
-    /* 右侧结算 7 列在明细行的单元格：
-       - person 维度：整块留白，由 total amount 列 colSpan 7 占位（其余列 colSpan 0）
-       - leader 维度：按 sourcer 块纵向合并（块首行 rowSpan = 块内笔数，其余行 rowSpan 0） */
-    const mergeOnCell = (summaryCls) => (rec) => {
-      if (rec.type === "summary") return summaryCls ? { className: summaryCls } : {};
-      if (!isLeader) return { colSpan: 0 };
-      return rec.block.first ? { rowSpan: rec.block.n } : { rowSpan: 0 };
-    };
+    /* total amount 列：person 维度明细行整块留白（colSpan 7 由这一格占位，右侧 6 列 colSpan 0）；
+       leader 维度每行都有自己的 total amount，不做合并 */
     const totalOnCell = (rec) => {
       if (rec.type === "summary") return {};
       if (!isLeader) return { colSpan: 7, className: "zone-blank" };
-      return rec.block.first ? { rowSpan: rec.block.n } : { rowSpan: 0 };
+      return {};
+    };
+    const settleOnCell = (rec) => {
+      if (rec.type === "summary") return {};
+      return isLeader ? {} : { colSpan: 0 };
     };
 
-    /* 分成比率 / 汇率 / 员工成本三种输入框：person 维度在 sourcer 小计行，leader 维度在每个 sourcer 块的明细行，
-       两边改的都是 groups 里同一个 sourcer 实体，所以两个维度天然一致 */
+    /* 分成比率 / 汇率 / 员工成本三种输入框
+       - person 维度：在 sourcer 小计行，写回 groups 里该 sourcer 的组级参数
+       - leader 维度：在每笔入职的明细行，写回该行自己的参数（onRowChange），行与行互不影响 */
     const numberInput = ({ value, onChange, ariaLabel, ...rest }) => (
       <InputNumber
         size="small"
@@ -116,6 +92,17 @@ export default function LedgerTable({
         {...rest}
       />
     );
+    const costInput = ({ value, onChange, ariaLabel }) =>
+      numberInput({
+        value,
+        min: 0,
+        prefix: "¥",
+        formatter: (v) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ","),
+        parser: (v) => (v ?? "").replace(/,/g, ""),
+        onChange,
+        ariaLabel,
+      });
+    const rowLabel = (rec, field) => `${rec.r.sourcerName} ${rec.r.date} 的${field}`;
 
     return [
       {
@@ -167,7 +154,7 @@ export default function LedgerTable({
                     <Tag style={{ marginInlineEnd: 0 }}>小计</Tag>
                     <Text strong>{rec.n} 笔入职汇总</Text>
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                      {isLeader ? `含 ${rec.sourcers} 位 sourcer · 右侧各 sourcer 分别结算` : "统一计入右侧结算"}
+                      {isLeader ? `含 ${rec.sourcers} 位 sourcer · 右侧每笔入职各自结算` : "统一计入右侧结算"}
                     </Text>
                   </Space>
                 );
@@ -179,38 +166,14 @@ export default function LedgerTable({
             title: isLeader ? "sourcer" : "团队leader",
             key: "other-dim",
             width: COL_WIDTHS[1],
-            onCell: (rec) => {
-              if (rec.type !== "detail") return { colSpan: 0 };
-              if (!isLeader) return {};
-              // leader 维度：同一 sourcer 在本团队有多笔入职时合并成一格，和右侧结算块的合并范围对齐
-              return rec.block.first ? { rowSpan: rec.block.n } : { rowSpan: 0 };
-            },
+            onCell: (rec) => (rec.type === "detail" ? {} : { colSpan: 0 }),
             render: (_, rec) => {
               if (!rec.r) return null;
-              if (!isLeader) {
-                const v = rec.r.leader;
-                return (
-                  <span className="cell-ellipsis" title={v}>
-                    {v}
-                  </span>
-                );
-              }
-              if (!rec.block || !rec.block.first) return null;
-              const s = rec.block.sourcer;
-              if (rec.block.n === 1) {
-                return (
-                  <span className="cell-ellipsis" title={s.name}>
-                    {s.name}
-                  </span>
-                );
-              }
+              const v = isLeader ? rec.r.sourcerName : rec.r.leader;
               return (
-                <div className="sourcer-block" title={`${s.name} 在本团队有 ${rec.block.n} 笔入职，右侧为其合计`}>
-                  <span className="cell-ellipsis">{s.name}</span>
-                  <Text type="secondary" style={{ fontSize: 12, lineHeight: "18px" }}>
-                    {rec.block.n} 笔合计
-                  </Text>
-                </div>
+                <span className="cell-ellipsis" title={v}>
+                  {v}
+                </span>
               );
             },
           },
@@ -305,7 +268,7 @@ export default function LedgerTable({
           <Space size={6}>
             <span>顾问结算</span>
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              {isLeader ? "各 sourcer 分别结算 · 团队行汇总" : "每位 sourcer 一行"}
+              {isLeader ? "每笔入职独立结算 · 团队行汇总" : "每位 sourcer 一行"}
             </Text>
           </Space>
         ),
@@ -332,14 +295,13 @@ export default function LedgerTable({
                   </div>
                 );
               }
-              if (!rec.block.first) return null;
               return (
                 <span
                   className="money"
-                  data-cell={`btotal-${rec.g.id}-${rec.block.sid}`}
-                  title={`${rec.block.sourcer.name} 在本团队的 total amount`}
+                  data-cell={`btotal-${rec.sid}-${rec.idx}`}
+                  title="本笔入职的 total amount（= amount）"
                 >
-                  {money("$", rec.block.c.total)}
+                  {money("$", rec.settle.amount)}
                 </span>
               );
             },
@@ -349,10 +311,10 @@ export default function LedgerTable({
             key: "split",
             width: COL_WIDTHS[9],
             align: "center",
-            onCell: mergeOnCell(),
+            onCell: settleOnCell,
             render: (_, rec) => {
               if (rec.type === "summary") {
-                // leader 维度的小计是多个 sourcer 的合计，分成比率各不相同，不再给输入框
+                // 小计 / 合计行是多笔的合计，分成比率各不相同，不给输入框
                 if (isLeader) return <Text disabled>—</Text>;
                 return numberInput({
                   value: rec.g.split,
@@ -363,15 +325,14 @@ export default function LedgerTable({
                   ariaLabel: `${rec.g.name} 的分成比率`,
                 });
               }
-              if (!isLeader || !rec.block.first) return null;
-              const s = rec.block.sourcer;
+              if (!isLeader) return null;
               return numberInput({
-                value: s.split,
+                value: rec.r.split,
                 min: 0,
                 max: 100,
                 suffix: "%",
-                onChange: (v) => onSummaryChange(s.id, "split", v),
-                ariaLabel: `${s.name} 的分成比率`,
+                onChange: (v) => onRowChange(rec.sid, rec.idx, "split", v),
+                ariaLabel: rowLabel(rec, "分成比率"),
               });
             },
           },
@@ -380,7 +341,7 @@ export default function LedgerTable({
             key: "usd",
             width: COL_WIDTHS[10],
             align: "right",
-            onCell: mergeOnCell("money"),
+            onCell: settleOnCell,
             render: (_, rec) => {
               if (rec.type === "summary") {
                 return (
@@ -389,10 +350,10 @@ export default function LedgerTable({
                   </span>
                 );
               }
-              if (!isLeader || !rec.block.first) return null;
+              if (!isLeader) return null;
               return (
-                <span className="money" data-cell={`busd-${rec.g.id}-${rec.block.sid}`}>
-                  {money("$", rec.block.c.usd)}
+                <span className="money" data-cell={`busd-${rec.sid}-${rec.idx}`}>
+                  {money("$", rec.settle.usd)}
                 </span>
               );
             },
@@ -402,7 +363,7 @@ export default function LedgerTable({
             key: "fx",
             width: COL_WIDTHS[11],
             align: "center",
-            onCell: mergeOnCell(),
+            onCell: settleOnCell,
             render: (_, rec) => {
               if (rec.type === "summary") {
                 if (isLeader) return <Text disabled>—</Text>;
@@ -413,13 +374,12 @@ export default function LedgerTable({
                   ariaLabel: `${rec.g.name} 的汇率`,
                 });
               }
-              if (!isLeader || !rec.block.first) return null;
-              const s = rec.block.sourcer;
+              if (!isLeader) return null;
               return numberInput({
-                value: s.fx,
+                value: rec.r.fx,
                 min: 0,
-                onChange: (v) => onSummaryChange(s.id, "fx", v),
-                ariaLabel: `${s.name} 的汇率`,
+                onChange: (v) => onRowChange(rec.sid, rec.idx, "fx", v),
+                ariaLabel: rowLabel(rec, "汇率"),
               });
             },
           },
@@ -428,7 +388,7 @@ export default function LedgerTable({
             key: "rmb",
             width: COL_WIDTHS[12],
             align: "right",
-            onCell: mergeOnCell("money"),
+            onCell: settleOnCell,
             render: (_, rec) => {
               if (rec.type === "summary") {
                 return (
@@ -437,10 +397,10 @@ export default function LedgerTable({
                   </span>
                 );
               }
-              if (!isLeader || !rec.block.first) return null;
+              if (!isLeader) return null;
               return (
-                <span className="money" data-cell={`brmb-${rec.g.id}-${rec.block.sid}`}>
-                  {money("¥", rec.block.c.rmb)}
+                <span className="money" data-cell={`brmb-${rec.sid}-${rec.idx}`}>
+                  {money("¥", rec.settle.rmb)}
                 </span>
               );
             },
@@ -450,37 +410,28 @@ export default function LedgerTable({
             key: "cost",
             width: COL_WIDTHS[13],
             align: "center",
-            onCell: mergeOnCell(),
+            onCell: settleOnCell,
             render: (_, rec) => {
               if (rec.type === "summary") {
-                // leader 维度小计行的员工成本 = 各 sourcer 员工成本之和，只读展示
+                // leader 维度小计行的员工成本 = 该团队各笔入职员工成本之和，只读展示
                 if (isLeader) {
                   return (
-                    <span className="money" data-cell={`cost-${rec.g.id}`} title="各 sourcer 员工成本之和">
+                    <span className="money" data-cell={`cost-${rec.g.id}`} title="该团队各笔入职员工成本之和">
                       {money("¥", rec.c.cost)}
                     </span>
                   );
                 }
-                return numberInput({
+                return costInput({
                   value: rec.g.cost,
-                  min: 0,
-                  prefix: "¥",
-                  formatter: (v) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ","),
-                  parser: (v) => (v ?? "").replace(/,/g, ""),
                   onChange: (v) => onSummaryChange(rec.g.id, "cost", v),
                   ariaLabel: `${rec.g.name} 的员工成本`,
                 });
               }
-              if (!isLeader || !rec.block.first) return null;
-              const s = rec.block.sourcer;
-              return numberInput({
-                value: s.cost,
-                min: 0,
-                prefix: "¥",
-                formatter: (v) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ","),
-                parser: (v) => (v ?? "").replace(/,/g, ""),
-                onChange: (v) => onSummaryChange(s.id, "cost", v),
-                ariaLabel: `${s.name} 的员工成本`,
+              if (!isLeader) return null;
+              return costInput({
+                value: rec.r.cost,
+                onChange: (v) => onRowChange(rec.sid, rec.idx, "cost", v),
+                ariaLabel: rowLabel(rec, "员工成本"),
               });
             },
           },
@@ -489,11 +440,11 @@ export default function LedgerTable({
             key: "pay",
             width: COL_WIDTHS[14],
             align: "right",
-            onCell: mergeOnCell(),
+            onCell: settleOnCell,
             render: (_, rec) => {
-              if (rec.type !== "summary" && (!isLeader || !rec.block.first)) return null;
-              const pay = rec.type === "summary" ? rec.c.pay : rec.block.c.pay;
-              const cell = rec.type === "summary" ? `pay-${rec.g.id}` : `bpay-${rec.g.id}-${rec.block.sid}`;
+              if (rec.type !== "summary" && !isLeader) return null;
+              const pay = rec.type === "summary" ? rec.c.pay : rec.settle.pay;
+              const cell = rec.type === "summary" ? `pay-${rec.g.id}` : `bpay-${rec.sid}-${rec.idx}`;
               const neg = pay < -0.004;
               return (
                 <span className="money payable" data-cell={cell}>
@@ -508,7 +459,7 @@ export default function LedgerTable({
         ],
       },
     ];
-  }, [onRateChange, onSummaryChange, isLeader]);
+  }, [onRateChange, onSummaryChange, onRowChange, isLeader]);
 
   const noneSelected = appliedSelected.length === 0;
   const spanText = `${appliedRange[0]} 至 ${appliedRange[1]}`;

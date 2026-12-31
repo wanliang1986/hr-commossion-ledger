@@ -214,7 +214,11 @@ export async function parseLedgerWorkbook(buffer) {
     const rate = toRate(pick("rate")) ?? DEFAULT_RATE;
 
     if (!buckets.has(sourcer)) buckets.set(sourcer, []);
-    buckets.get(sourcer).push({ client: client || "—", candidate: candidate || "—", date, gp, rate, leader });
+    // 每笔入职自带一份结算参数（按团队 leader 维度逐行使用、互不影响，入职月份不同可分别调整）；
+    // sourcer 组上另有一份组级参数，供按人员维度的小计行使用，两者互不覆盖
+    buckets
+      .get(sourcer)
+      .push({ client: client || "—", candidate: candidate || "—", date, gp, rate, leader, split: DEFAULT_SPLIT, fx: DEFAULT_FX, cost: DEFAULT_COST });
     if (!leaderOrder.includes(leader)) leaderOrder.push(leader);
     if (dateMin === null || date < dateMin) dateMin = date;
     if (dateMax === null || date > dateMax) dateMax = date;
@@ -241,7 +245,7 @@ export async function parseLedgerWorkbook(buffer) {
   });
 
   // leader 维度实体：只含身份，行数据由 buildLeaderGroups 从 sourcer 组里实时汇总；
-  // 结算参数（分成比率 / 汇率 / 员工成本）属于 sourcer，leader 维度里每位 sourcer 各算各的，leader 本身不存这些字段
+  // 结算参数不再挂在 leader 上，也不由 leader 统一：按团队 leader 统计时用的是每行自己的 split / fx / cost
   const leaders = leaderOrder.map((name, i) => {
     const pal = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
     return { id: `L${i + 1}`, name, color: pal.color, soft: pal.soft };
